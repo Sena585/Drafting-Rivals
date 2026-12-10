@@ -350,6 +350,9 @@ header{display:flex;align-items:center;justify-content:space-between;gap:12px;mi
 @keyframes gold-rays{0%{opacity:0;transform:rotate(-25deg) scale(.45)}42%{opacity:1}100%{opacity:.58;transform:rotate(35deg) scale(1.22)}}
 @keyframes gold-frame{0%{opacity:.25}42%,100%{opacity:1}}
 @keyframes summon-confetti{0%{opacity:0;transform:translate(0,0) rotate(0)}25%{opacity:1;transform:translate(var(--x),calc(var(--y) - 65px)) rotate(var(--angle))}100%{opacity:0;transform:translate(calc(var(--x) * 1.2),calc(var(--y) + 80px)) rotate(calc(var(--angle) + 150deg))}}
+.hero-actions{align-items:end}
+.ai-difficulty{display:grid;gap:3px;color:#e1efe1;font-weight:750;font-size:11px}
+.ai-difficulty select{min-height:44px;padding:8px 9px;color:var(--text);background:#192c28f0;border:1px solid #78998a;border-radius:9px;font-weight:750;font-size:12px}
 </style></head><body><main id="app"><header><div class="brand"><span class="brand-mark" aria-hidden="true">✦</span><div><div class="logo">DRAFT RIVALS</div><div class="eyebrow"><span id="headerSubtitle">DAILY LEGENDS</span> · V9.2</div></div></div><div class="header-actions"><div class="gem-wallet" aria-label="Gem balance">💎 <span id="gemBalance">0</span></div><div class="gem-wallet coins">🪙 <span id="coinBalance">0</span></div><button class="btn" id="account">Profile</button><button class="btn" id="home">Main menu</button></div></header><div id="screen"></div></main>
 <dialog id="summonDialog" class="roll-dialog" aria-labelledby="summonTitle">
   <div class="roll-stage">
@@ -368,6 +371,12 @@ header{display:flex;align-items:center;justify-content:space-between;gap:12px;mi
 // Keep the interface preference separate from player profiles and saves.
 const languageKey='draft-rivals-language-v1';
 const japanese={
+  "AI difficulty": "AIの難易度",
+  "Easy": "かんたん",
+  "Medium": "ふつう",
+  "Hard": "むずかしい",
+  "{0} · {1} gems": "{0}・ジェム{1}個",
+  "SOLO · {0}": "ソロ・{0}",
   "SSR · Rainbow Summon": "SSR・虹の召喚",
   "EXR · Lightning Summon": "EXR・稲妻の召喚",
   "LEXR JACKPOT": "LEXR 大当たり",
@@ -721,13 +730,19 @@ function collectionBar(home=false){
     <div><b>${tr("{0}/5 deck slots",profile.deck.length)}</b><div class="muted">${tr("{0} permanent upgrades",profile.upgradeCount)}</div></div>
   </div>${home?'':`<nav class="navtabs" aria-label="${tr("Game sections")}">${homeLinks.map(([action,label])=>`<button class="btn" data-action="${action}">${tr(label)}</button>`).join('')}</nav>`}`;
 }
-const matchRewards={
-  ai:{gems:10,coins:500},
-  local:{gems:20,coins:1000}
+const aiDifficulties={
+  easy:{label:'Easy',gems:10},
+  medium:{label:'Medium',gems:15},
+  hard:{label:'Hard',gems:20}
 };
+let selectedDifficulty='easy';
 
-function winRewardLabel(mode){
-  const {gems,coins}=matchRewards[mode];
+function matchReward(mode,difficulty){
+  return mode==='ai'?{gems:aiDifficulties[difficulty].gems,coins:500}:{gems:20,coins:1000};
+}
+
+function winRewardLabel(mode,difficulty){
+  const {gems,coins}=matchReward(mode,difficulty);
   return tr("💎 {0} · 🪙 {1} per win",gems,coins.toLocaleString());
 }
 
@@ -759,11 +774,17 @@ function menu(){
         <h1 id="homeTitle">${tr("ENTER THE ARENA")}</h1>
         <p class="hero-copy">${tr("Build a five-unit deck, draft three times per battle and play a best-of-three match.")}</p>
         <div class="hero-actions">
+          <div class="ai-difficulty">
+            <label for="aiDifficulty">${tr("AI difficulty")}</label>
+            <select id="aiDifficulty">
+              ${Object.entries(aiDifficulties).map(([key,{label,gems}])=>`<option value="${key}" ${key===selectedDifficulty?'selected':''}>${tr("{0} · {1} gems",tr(label),gems)}</option>`).join('')}
+            </select>
+          </div>
           <button class="primary" data-mode="ai" ${unavailable?'disabled':''}>${tr("Solo vs AI")} <span aria-hidden="true">→</span></button>
           <button class="btn" data-mode="local" ${unavailable?'disabled':''}>${tr("1v1 Local")}</button>
         </div>
         <div class="mode-rewards">
-          <span>${tr("Solo vs AI")} · ${winRewardLabel("ai")}</span>
+          <span>${tr("Solo vs AI")} · <span id="aiWinReward" aria-live="polite">${winRewardLabel("ai",selectedDifficulty)}</span></span>
           <span>${tr("1v1 Local")} · ${winRewardLabel("local")}</span>
         </div>
         ${unavailable?`<p class="hint">${tr("Choose exactly five units in Deck to play.")}</p>`:''}
@@ -808,21 +829,93 @@ function setEvent(mode){if(s)return;let v=mode==='feature'?{auto:false,featured:
 function startEvent(id){if(s||!limitedUnits.some(t=>t.id===id)||profile.owned.includes(id)||profile.eventProgress[id])return;profile.eventProgress[id]={start:profile.matches};save();eventPage()}
 function claimEvent(id){let v=profile.eventProgress[id];if(s||!limitedUnits.some(t=>t.id===id)||!v||profile.matches-v.start<3||profile.owned.includes(id))return;profile.owned.push(id);profile.levels[id]=1;save();eventPage()}
 
-function begin(mode){if(profile.deck.length!==5)return;stop();s={mode,score:[0,0],round:1,gemReward:0,coinReward:0,rewarded:false};newRound()}
+function begin(mode,difficulty=selectedDifficulty){
+  if(profile.deck.length!==5)return;
+  stop();
+  if(!Object.hasOwn(aiDifficulties,difficulty))difficulty='easy';
+  s={mode,difficulty,score:[0,0],round:1,gemReward:0,coinReward:0,rewarded:false};
+  newRound();
+}
 function names(side){return s.mode==='ai'?(side?tr("Rival AI"):tr("You")):tr("Player {0}", side+1)}
 function newRound(){Object.assign(s,{phase:'draft',teams:[[],[]],pair:0,first:(s.round-1)%2,side:(s.round-1)%2,within:0,offer:offers(),used:[false,false],turn:0,log:tr("Choose a unit to begin."),winner:null,last:[],visualTurn:0,visualIntro:false,visualPowers:[]});render();maybeAI()}
 function add(side,t){let u=s.teams[side].find(x=>x.id===t.id&&x.lv<7);if(u){u.lv++;let v=stats(t,u.lv);u.max=v.hp;u.hp=u.max;u.power=v.atk;return '{0} temporarily upgraded {1}.'}let lv=level(t),v=stats(t,lv);s.teams[side].push({...t,key:++serial,lv,max:v.hp,hp:v.hp,power:v.atk,frozen:0});return '{0} recruited {1}.'}
 function pick(i,ai=false){if(!s||s.phase!=='draft'||(s.mode==='ai'&&s.side===1&&!ai))return;let t=s.offer[i];if(!t)return;const side=s.side;s.log=tr(add(side,t),names(side),t.name);s.offer.splice(i,1);if(s.within===0){s.within=1;s.side=1-side}else{s.pair++;s.within=0;s.first=1-s.first;s.side=s.first;if(s.pair>=3){s.phase='ready';s.offer=[]}else{s.offer=offers()}}render();maybeAI()}
-function maybeAI(){if(!s||s.mode!=='ai'||s.phase!=='draft'||s.side!==1)return;let current=s;setTimeout(()=>{if(s!==current||s.phase!=='draft'||s.side!==1)return;let team=s.teams[1];let scores=s.offer.map(t=>{let dup=team.some(x=>x.id===t.id&&x.lv<7);return t.hp*.08+t.atk*.5+(dup?12:0)+(!team.some(x=>x.role==='Guardian')&&t.role==='Guardian'?14:0)+(!team.some(x=>x.role==='Healer')&&t.role==='Healer'?8:0)+Math.random()*8});pick(scores.indexOf(Math.max(...scores)),true)},450)}
+function maybeAI(){
+  if(!s||s.mode!=='ai'||s.phase!=='draft'||s.side!==1)return;
+  const current=s;
+  setTimeout(()=>{
+    if(s!==current||s.phase!=='draft'||s.side!==1)return;
+    pick(aiDraftChoice(),true);
+  },450);
+}
+
+function aiDraftChoice(){
+  const {difficulty,offer,teams}=s;
+  if(difficulty==='easy')return Math.floor(Math.random()*offer.length);
+
+  const team=teams[1];
+  const hard=difficulty==='hard';
+  const hasGuardian=team.some(unit=>unit.role==='Guardian');
+  const hasHealer=team.some(unit=>unit.role==='Healer');
+  const scores=offer.map(unit=>{
+    const duplicate=team.find(ally=>ally.id===unit.id&&ally.lv<7);
+    const balance=(!hasGuardian&&unit.role==='Guardian'?14:0)+(!hasHealer&&unit.role==='Healer'?8:0);
+    if(!hard)return unit.hp*.08+unit.atk*.5+(duplicate?12:0)+balance+Math.random()*8;
+
+    const values=stats(unit,duplicate?duplicate.lv+1:level(unit));
+    const counter=teams[0].length>=2&&['Mystic','Controller'].includes(unit.role)?8:0;
+    const improvement=duplicate
+      ? values.hp-duplicate.max+(values.atk-duplicate.power)*3
+      : 30;
+    return values.hp*.06+values.atk*.8+improvement*.38+balance+counter+Math.random()*2;
+  });
+  return scores.indexOf(Math.max(...scores));
+}
+
+function useAIPower(){
+  if(s.mode!=='ai'||s.used[1])return;
+  const team=alive(1),rivals=alive(0);
+  if(!team.length||!rivals.length)return;
+  const health=total(1)/s.teams[1].reduce((sum,unit)=>sum+unit.max,0);
+  let power;
+  if(s.difficulty==='hard'){
+    power=hardAIPower(team,rivals,health);
+  }else{
+    const easy=s.difficulty==='easy';
+    const canHeal=s.turn>=(easy?10:7)&&health<(easy?.45:.65);
+    if(canHeal)power=0;
+    else if(s.turn===(easy?20:14))power=1;
+  }
+  if(power!==undefined)spell(1,power,true);
+}
+
+function hardAIPower(team,rivals,health){
+  const frostDamage=unit=>damageAmount(unit,16);
+  if(rivals.every(unit=>unit.hp<=frostDamage(unit)))return 2;
+  if(s.turn<6&&health>.65)return;
+
+  const renewal=team.reduce((sum,unit)=>sum+Math.min(unit.max-unit.hp,Math.round(unit.max*.3)),0);
+  const surge=team.reduce((sum,unit)=>sum+unit.power*.22*(1+2*unit.hp/unit.max),0);
+  const frost=rivals.reduce((sum,unit)=>{
+    const damage=frostDamage(unit);
+    return sum+Math.min(unit.hp,damage)+(unit.hp<=damage?unit.power:unit.frozen?0:unit.power*.45);
+  },0);
+  const scores=[renewal,surge,frost];
+  return scores.indexOf(Math.max(...scores));
+}
 const alive=side=>s.teams[side].filter(u=>u.hp>0);
-function hit(u,p){if(u.role==='Guardian')p*=u.rarity==='LEXR'?.75:.83;u.hp=Math.max(0,u.hp-Math.max(1,Math.round(p)))}
+function damageAmount(unit,power){
+  const multiplier=unit.role==='Guardian'?(unit.rarity==='LEXR'?.75:.83):1;
+  return Math.max(1,Math.round(power*multiplier));
+}
+function hit(u,p){u.hp=Math.max(0,u.hp-damageAmount(u,p))}
 function act(side){let team=alive(side),enemy=alive(1-side);if(!team.length||!enemy.length)return '';let u=team[(s.turn-1)%team.length];if(u.frozen){u.frozen--;return tr("{0} is frozen",u.name)}let guards=enemy.filter(v=>v.role==='Guardian');let v=guards.length&&Math.random()<.7?random(guards):random(enemy);let p=u.power*(.85+Math.random()*.3);if(!originalRarity[u.id]&&u.role==='Striker'&&Math.random()<.25)p*=1.5;if(u.id==='bot'&&Math.random()<.28)p*=1.8;if(u.id==='comet'&&Math.random()<.2)p*=1.5;hit(v,p);s.last.push([u.key,v.key]);if((u.id==='owl'||!originalRarity[u.id]&&u.role==='Mystic')&&enemy.length>1)hit(random(enemy.filter(x=>x!==v)),u.power*(u.rarity==='LEXR'?.75:.5));if((u.id==='dragon'||!originalRarity[u.id]&&u.role==='Controller')&&Math.random()<.27)v.frozen=1;if(u.id==='cloud'&&Math.random()<.25)v.power=Math.max(5,Math.round(v.power*.9));if(u.role==='Healer'){let friend=[...team].sort((a,b)=>a.hp/a.max-b.hp/b.max)[0];friend.hp=Math.min(friend.max,friend.hp+Math.round((u.rarity==='LEXR'?20:12)*(1+.15*(u.lv-1))))}return u.name+' → '+v.name}
 function start(){if(!s||s.phase!=='ready')return;s.phase='battle';s.visualIntro=true;s.log=tr("Arena active! Each player can use one power.");render();scheduleBattle()}
 function scheduleBattle(){stop();if(s&&s.phase==='battle')timer=setInterval(tick,550/battleSpeed)}
 function setSpeed(n){if(![1,2,3].includes(n)||!s||!['ready','battle'].includes(s.phase))return;battleSpeed=n;scheduleBattle();render()}
 function speedControls(){return `<div class="speedbar" role="group" aria-label="${tr("Battle speed")}"><span>${tr("Battle speed")}</span>${[1,2,3].map(n=>`<button class="btn ${battleSpeed===n?'speedactive':''}" data-speed="${n}" aria-pressed="${battleSpeed===n}">${n}×</button>`).join('')}</div>`}
 function total(side){return alive(side).reduce((a,u)=>a+u.hp,0)}
-function tick(){if(!s||s.phase!=='battle'){stop();return}s.turn++;s.last=[];let first=(s.turn+s.round)%2;let a=act(first),b=act(1-first);s.log=[a,b].filter(Boolean).join(' · ');if(s.mode==='ai'&&!s.used[1]&&s.turn>=7&&alive(1).length){let max=s.teams[1].reduce((a,u)=>a+u.max,0);if(total(1)<max*.65||s.turn===14)spell(1,total(1)<max*.65?0:1,true)}if(s.phase!=='battle')return;if(!alive(0).length||!alive(1).length||s.turn>=80){finish(total(0)===total(1)?null:total(0)>total(1)?0:1);return}render()}
+function tick(){if(!s||s.phase!=='battle'){stop();return}s.turn++;s.last=[];let first=(s.turn+s.round)%2;let a=act(first),b=act(1-first);s.log=[a,b].filter(Boolean).join(' · ');useAIPower();if(s.phase!=='battle')return;if(!alive(0).length||!alive(1).length||s.turn>=80){finish(total(0)===total(1)?null:total(0)>total(1)?0:1);return}render()}
 function spell(side,p,ai=false){if(!s||s.phase!=='battle'||s.used[side]||(s.mode==='ai'&&side===1&&!ai)||!alive(side).length)return;s.used[side]=true;s.visualPowers.push([side,p]);if(p===0)alive(side).forEach(u=>u.hp=Math.min(u.max,u.hp+Math.round(u.max*.3)));if(p===1)alive(side).forEach(u=>u.power=Math.round(u.power*1.22));if(p===2)alive(1-side).forEach(u=>{hit(u,16);u.frozen=1});s.log=tr("{0} used {1}!", names(side), tr(["Renewal","Surge","Frost Wave"][p]));if(!alive(1-side).length){finish(side);return}render()}
 function finish(w){
   if(!s||s.phase!=='battle')return;
@@ -838,7 +931,7 @@ function finish(w){
     if(aiWin)profile.wins++;
     if(localWin)profile.localWins++;
     if(aiWin||localWin){
-      const reward=matchRewards[s.mode];
+      const reward=matchReward(s.mode,s.difficulty);
       s.gemReward=reward.gems;
       s.coinReward=reward.coins;
     }
@@ -860,7 +953,7 @@ function unit(u,side){
 }
 function card(t,i){let up=s.teams[s.side].find(u=>u.id===t.id&&u.lv<7),v=stats(t,up?up.lv+1:level(t));return `<button class="draft" data-pick="${i}" style="--accent:${t.color};${rarityStyle(t)}" ${s.mode==='ai'&&s.side===1?'disabled':''}><div class="role">${tr(t.role).toUpperCase()}</div><div class="rarity">${t.rarity}</div><div class="face">${unitArt(t)}</div><h3>${t.name}</h3><div class="stats">♥ ${v.hp} &nbsp; ⚡ ${v.atk}</div><div class="description">${tr(t.desc)}</div><div class="choose ${up?'upgrade':''}">${up?tr("⬆ TEMP LV.{0}",up.lv+1):tr("＋ RECRUIT LV.{0}",level(t))}</div></button>`}
 function spellPanel(side){let disabled=s.used[side]||s.mode==='ai'&&side===1;return `<div class="spellpanel"><b class="${side?'red':'blue'}">${names(side)}</b> <span class="muted">${tr(s.used[side]?'Power used':'One power available')}</span><div class="spells">${[['✨ Renewal','+30% HP'],['⚡ Surge','+22% power'],['❄️ Frost','Freeze rivals']].map((p,i)=>`<button data-spell="${side}:${i}" ${disabled?'disabled':''}>${tr(p[0])}<small>${tr(p[1])}</small></button>`).join('')}</div></div>`}
-function render(){let html=`<div class="leavebar"><span class="muted">${s.phase==='end'?tr("Match complete"):tr("Match in progress")}</span><button class="btn leavebtn" data-action="leave">${s.phase==='end'?tr("Back to menu"):tr("Leave match")}</button></div><div class="scoreboard"><div class="blue"><div class="name">${names(0).toUpperCase()}</div><div class="score">${s.score[0]}</div></div><div class="center"><b>${tr("ROUND {0}", s.round)}</b><div class="muted">${s.mode==='ai'?tr("SOLO"):tr("LOCAL 1V1")} · ${tr("BEST OF 3")}</div></div><div class="right red"><div class="name">${names(1).toUpperCase()}</div><div class="score">${s.score[1]}</div></div></div><div class="arena"><div class="circle" aria-hidden="true"></div><div class="fx-layer" aria-hidden="true"></div>${[0,1].map(side=>`<div class="army" data-side="${side}">${s.teams[side].length?s.teams[side].map(u=>unit(u,side)).join(''):`<div class="empty">${names(side)}<br>${tr("Awaiting draft")}</div>`}</div>`).join('')}</div>`;
+function render(){let html=`<div class="leavebar"><span class="muted">${s.phase==='end'?tr("Match complete"):tr("Match in progress")}</span><button class="btn leavebtn" data-action="leave">${s.phase==='end'?tr("Back to menu"):tr("Leave match")}</button></div><div class="scoreboard"><div class="blue"><div class="name">${names(0).toUpperCase()}</div><div class="score">${s.score[0]}</div></div><div class="center"><b>${tr("ROUND {0}", s.round)}</b><div class="muted">${s.mode==='ai'?tr("SOLO · {0}",tr(aiDifficulties[s.difficulty].label)):tr("LOCAL 1V1")} · ${tr("BEST OF 3")}</div></div><div class="right red"><div class="name">${names(1).toUpperCase()}</div><div class="score">${s.score[1]}</div></div></div><div class="arena"><div class="circle" aria-hidden="true"></div><div class="fx-layer" aria-hidden="true"></div>${[0,1].map(side=>`<div class="army" data-side="${side}">${s.teams[side].length?s.teams[side].map(u=>unit(u,side)).join(''):`<div class="empty">${names(side)}<br>${tr("Awaiting draft")}</div>`}</div>`).join('')}</div>`;
 if(s.phase==='draft'){html+=`<div class="phase"><h2 class="${s.side?'red':'blue'}">${s.mode==='ai'&&s.side===1?tr("Rival AI is choosing…"):names(s.side)+tr(" — choose a unit")}</h2><div class="muted">${tr("Draft {0} of 3 · {1} · Duplicate picks temporarily upgrade your units", s.pair+1, tr(s.within?"Second pick":"First pick"))}</div><div class="pips">${[0,1,2].map(i=>`<span class="pip ${i<s.pair?'on':''}"></span>`).join('')}</div></div><div class="drafts">${s.offer.map(card).join('')}</div>`}
 else if(s.phase==='ready'){html+=`<div class="banner"><h2>${tr("Squads ready!")}</h2><p class="muted">${tr("Each side can activate one special power during the battle.")}</p>${speedControls()}<button class="primary" data-action="start">${tr("START BATTLE")}</button></div>`}
 else if(s.phase==='battle'){html+=`<div class="phase"><h2>${tr("Arena active")}</h2><div class="muted">${tr("Turn {0} / 80 · Activate a power at the right moment", s.turn)}</div></div>${speedControls()}<div class="spellgrid">${spellPanel(0)}${spellPanel(1)}</div>`}
@@ -1059,7 +1152,12 @@ function impact(layer,point,color,duration,delay=0){
   ],{duration:duration*.72,delay,easing:'ease-out',fill:'backwards'}).onfinish=()=>ring.remove();
 }
 
-screen.addEventListener('click',e=>{let b=e.target.closest('button');if(!b||b.disabled)return;let a=b.dataset.action;if(a==='leave'){leaveMatch();return}if(a==='menu'){menu();return}if(a==='export-profile'){accountTask(exportProfile);return}if(a==='logout'){accountTask(async()=>{await switchProfile(guest,'');accountMessage=tr("Logged out. Your named profile is locked.")});return}if(b.dataset.speed){setSpeed(Number(b.dataset.speed));return}if(b.dataset.mode)begin(b.dataset.mode);if(a==='collection')collection();if(a==='reveal-page')revealPage();if(a==='deck')deckPage();if(a==='upgrades')upgrades();if(a==='missions')missionPage();if(a==='events')eventPage();if(a==='event-feature')setEvent('feature');if(a==='event-auto')setEvent('auto');if(a==='event-off')setEvent('off');if(b.dataset.eventStart)startEvent(b.dataset.eventStart);if(b.dataset.eventClaim)claimEvent(b.dataset.eventClaim);if(b.dataset.roll)roll(Number(b.dataset.roll),b.dataset.lexr==='yes');if(b.dataset.deck)toggleDeck(b.dataset.deck);if(b.dataset.upgrade)upgrade(b.dataset.upgrade);if(b.dataset.claim)claim(b.dataset.claim);if(b.dataset.filter){filter=b.dataset.filter;collection()}if(b.dataset.unlock)unlock(b.dataset.unlock);if(b.dataset.pick!==undefined)pick(Number(b.dataset.pick));if(b.dataset.spell){let [a,p]=b.dataset.spell.split(':').map(Number);spell(a,p)}if(a==='start')start();if(a==='next'){s.round++;newRound()}if(a==='rematch')begin(s.mode)});document.querySelector('#home').onclick=()=>leaveMatch();document.querySelector('#account').onclick=()=>leaveMatch(true);screen.addEventListener('change',event=>{
+screen.addEventListener('click',e=>{let b=e.target.closest('button');if(!b||b.disabled)return;let a=b.dataset.action;if(a==='leave'){leaveMatch();return}if(a==='menu'){menu();return}if(a==='export-profile'){accountTask(exportProfile);return}if(a==='logout'){accountTask(async()=>{await switchProfile(guest,'');accountMessage=tr("Logged out. Your named profile is locked.")});return}if(b.dataset.speed){setSpeed(Number(b.dataset.speed));return}if(b.dataset.mode)begin(b.dataset.mode);if(a==='collection')collection();if(a==='reveal-page')revealPage();if(a==='deck')deckPage();if(a==='upgrades')upgrades();if(a==='missions')missionPage();if(a==='events')eventPage();if(a==='event-feature')setEvent('feature');if(a==='event-auto')setEvent('auto');if(a==='event-off')setEvent('off');if(b.dataset.eventStart)startEvent(b.dataset.eventStart);if(b.dataset.eventClaim)claimEvent(b.dataset.eventClaim);if(b.dataset.roll)roll(Number(b.dataset.roll),b.dataset.lexr==='yes');if(b.dataset.deck)toggleDeck(b.dataset.deck);if(b.dataset.upgrade)upgrade(b.dataset.upgrade);if(b.dataset.claim)claim(b.dataset.claim);if(b.dataset.filter){filter=b.dataset.filter;collection()}if(b.dataset.unlock)unlock(b.dataset.unlock);if(b.dataset.pick!==undefined)pick(Number(b.dataset.pick));if(b.dataset.spell){let [a,p]=b.dataset.spell.split(':').map(Number);spell(a,p)}if(a==='start')start();if(a==='next'){s.round++;newRound()}if(a==='rematch')begin(s.mode,s.difficulty)});document.querySelector('#home').onclick=()=>leaveMatch();document.querySelector('#account').onclick=()=>leaveMatch(true);screen.addEventListener('change',event=>{
+  if(event.target.id==='aiDifficulty'){
+    selectedDifficulty=event.target.value;
+    screen.querySelector('#aiWinReward').textContent=winRewardLabel('ai',selectedDifficulty);
+    return;
+  }
   if(event.target.id!=='gameLanguage')return;
   language=event.target.value==='ja'?'ja':'en';
   try{localStorage.setItem(languageKey,language)}catch{}
