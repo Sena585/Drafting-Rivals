@@ -312,10 +312,9 @@ const japanese={
   "Build a five-unit deck, draft three times per battle and play a best-of-three match.": "5体でデッキを組み、各バトルで3回ドラフトして2ラウンド先取を目指そう。",
   "Solo vs AI": "ソロ対AI",
   "Challenge the computer": "コンピューターと対戦",
-  "💎 5 · 🪙 500 per win": "勝利報酬 💎 5 · 🪙 500",
+  "💎 {0} · 🪙 {1} per win": "勝利報酬 💎 {0} · 🪙 {1}",
   "1v1 Local": "ローカル1対1",
   "Two players · shared deck and collection": "2人プレイ・デッキとコレクションを共有",
-  "💎 10 · 🪙 1,000 per win": "勝利報酬 💎 10 · 🪙 1,000",
   "Choose exactly five units in Deck to play.": "プレイするにはデッキにユニットを5体入れてください。",
   "Earn rewards through gameplay · No purchases · Works offline": "プレイで報酬を獲得・課金なし・オフライン対応",
   "Collection": "コレクション",
@@ -650,6 +649,16 @@ function collectionBar(home=false){
     <div><b>${tr("{0}/5 deck slots",profile.deck.length)}</b><div class="muted">${tr("{0} permanent upgrades",profile.upgradeCount)}</div></div>
   </div>${home?'':`<nav class="navtabs" aria-label="${tr("Game sections")}">${homeLinks.map(([action,label])=>`<button class="btn" data-action="${action}">${tr(label)}</button>`).join('')}</nav>`}`;
 }
+const matchRewards={
+  ai:{gems:10,coins:500},
+  local:{gems:20,coins:1000}
+};
+
+function winRewardLabel(mode){
+  const {gems,coins}=matchRewards[mode];
+  return tr("💎 {0} · 🪙 {1} per win",gems,coins.toLocaleString());
+}
+
 const homeLinks=[
   ['collection','Collection','◈'],
   ['reveal-page','Unit rolls','✧'],
@@ -682,8 +691,8 @@ function menu(){
           <button class="btn" data-mode="local" ${unavailable?'disabled':''}>${tr("1v1 Local")}</button>
         </div>
         <div class="mode-rewards">
-          <span>${tr("Solo vs AI")} · ${tr("💎 5 · 🪙 500 per win")}</span>
-          <span>${tr("1v1 Local")} · ${tr("💎 10 · 🪙 1,000 per win")}</span>
+          <span>${tr("Solo vs AI")} · ${winRewardLabel("ai")}</span>
+          <span>${tr("1v1 Local")} · ${winRewardLabel("local")}</span>
         </div>
         ${unavailable?`<p class="hint">${tr("Choose exactly five units in Deck to play.")}</p>`:''}
       </section>
@@ -743,7 +752,30 @@ function speedControls(){return `<div class="speedbar" role="group" aria-label="
 function total(side){return alive(side).reduce((a,u)=>a+u.hp,0)}
 function tick(){if(!s||s.phase!=='battle'){stop();return}s.turn++;s.last=[];let first=(s.turn+s.round)%2;let a=act(first),b=act(1-first);s.log=[a,b].filter(Boolean).join(' · ');if(s.mode==='ai'&&!s.used[1]&&s.turn>=7&&alive(1).length){let max=s.teams[1].reduce((a,u)=>a+u.max,0);if(total(1)<max*.65||s.turn===14)spell(1,total(1)<max*.65?0:1,true)}if(s.phase!=='battle')return;if(!alive(0).length||!alive(1).length||s.turn>=80){finish(total(0)===total(1)?null:total(0)>total(1)?0:1);return}render()}
 function spell(side,p,ai=false){if(!s||s.phase!=='battle'||s.used[side]||(s.mode==='ai'&&side===1&&!ai)||!alive(side).length)return;s.used[side]=true;s.visualPowers.push([side,p]);if(p===0)alive(side).forEach(u=>u.hp=Math.min(u.max,u.hp+Math.round(u.max*.3)));if(p===1)alive(side).forEach(u=>u.power=Math.round(u.power*1.22));if(p===2)alive(1-side).forEach(u=>{hit(u,16);u.frozen=1});s.log=tr("{0} used {1}!", names(side), tr(["Renewal","Surge","Frost Wave"][p]));if(!alive(1-side).length){finish(side);return}render()}
-function finish(w){if(!s||s.phase!=='battle')return;stop();s.winner=w;if(w!==null)s.score[w]++;s.phase=(s.score.some(x=>x>=2)||s.round>=3)?'end':'result';if(s.phase==='end'&&!s.rewarded){s.rewarded=true;profile.matches++;if(s.mode==='ai'&&s.score[0]>s.score[1]){profile.wins++;s.gemReward=5;s.coinReward=500}else if(s.mode==='local'&&s.score[0]!==s.score[1]){profile.localWins++;s.gemReward=10;s.coinReward=1000}profile.gems+=s.gemReward;profile.coins+=s.coinReward;save()}render()}
+function finish(w){
+  if(!s||s.phase!=='battle')return;
+  stop();
+  s.winner=w;
+  if(w!==null)s.score[w]++;
+  s.phase=(s.score.some(x=>x>=2)||s.round>=3)?'end':'result';
+  if(s.phase==='end'&&!s.rewarded){
+    s.rewarded=true;
+    profile.matches++;
+    const aiWin=s.mode==='ai'&&s.score[0]>s.score[1];
+    const localWin=s.mode==='local'&&s.score[0]!==s.score[1];
+    if(aiWin)profile.wins++;
+    if(localWin)profile.localWins++;
+    if(aiWin||localWin){
+      const reward=matchRewards[s.mode];
+      s.gemReward=reward.gems;
+      s.coinReward=reward.coins;
+    }
+    profile.gems+=s.gemReward;
+    profile.coins+=s.coinReward;
+    save();
+  }
+  render();
+}
 function unit(u,side){
   return `<div class="unit${side?' enemy':''}${u.hp<=0?' out':''}${u.frozen?' frozen':''}" data-unit-key="${u.key}" style="${rarityStyle(u)}">
     <div class="unit-stage"><span class="unit-ground" aria-hidden="true"></span>${unitArt(u,true)}</div>
