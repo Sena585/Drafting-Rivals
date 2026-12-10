@@ -388,7 +388,6 @@ const languageKey='draft-rivals-language-v1';
 const japanese={
   "Online 1v1": "オンライン1対1",
   "ONLINE 1V1": "オンライン1対1",
-  "{0} online wins": "オンライン{0}勝",
   "Create a private room and share its code with a friend. Each player brings their own five-unit deck.": "プライベートルームを作り、コードを友だちと共有してください。各プレイヤーは自分の5体のデッキを使います。",
   "Room code": "ルームコード",
   "Copy code": "コードをコピー",
@@ -427,7 +426,7 @@ const japanese={
   "Claim bonus": "ボーナスを受け取る",
   "Complete 5 matches": "試合を5回完了する",
   "Win 3 matches against AI": "AIとの試合に3回勝利する",
-  "Win 2 local 1v1 matches": "ローカル1対1で2回勝利する",
+  "Win 2 online matches": "オンライン対戦で2回勝利する",
   "Make 3 permanent unit upgrades": "ユニットを3回永続強化する",
   "+{0} bonus steps": "ボーナスで{0}段階",
   "Added {0} Battle Pass steps.": "バトルパスが{0}段階進みました。",
@@ -456,7 +455,6 @@ const japanese={
   "Solo vs AI": "ソロ対AI",
   "Challenge the computer": "コンピューターと対戦",
   "💎 {0} · 🪙 {1} per win": "勝利報酬 💎 {0} · 🪙 {1}",
-  "1v1 Local": "ローカル1対1",
   "Two players · shared deck and collection": "2人プレイ・デッキとコレクションを共有",
   "Choose exactly five units in Deck to play.": "プレイするにはデッキにユニットを5体入れてください。",
   "Earn rewards through gameplay · No purchases · Works offline": "プレイで報酬を獲得・課金なし・オフライン対応",
@@ -497,7 +495,7 @@ const japanese={
   "Tactical Master": "戦術マスター",
   "Win matches against AI": "AIとの試合に勝利する",
   "Friendly Rivalry": "ライバル対決",
-  "Complete local 1v1 match victories": "ローカル1対1で勝利する",
+  "Win online matches": "オンライン対戦で勝利する",
   "Training Camp": "トレーニングキャンプ",
   "Permanently upgrade units": "ユニットを永続強化する",
   "Collection Builder": "コレクター",
@@ -541,7 +539,6 @@ const japanese={
   "Match in progress": "試合中",
   "Leave match": "試合を退出",
   "SOLO": "ソロ",
-  "LOCAL 1V1": "ローカル1対1",
   "Awaiting draft": "ドラフト待ち",
   "Rival AI is choosing…": "対戦AIが選択中…",
   "Second pick": "後攻",
@@ -600,7 +597,7 @@ const japanese={
   "Super Rare": "スーパーレア",
   "Rare": "レア",
   "{0}/{1} units": "ユニット {0}/{1}",
-  "{0} matches · {1} solo wins · {2} local wins": "{0}試合・ソロ{1}勝・ローカル{2}勝",
+  "{0} matches · {1} solo wins · {2} online wins": "{0}試合・ソロ{1}勝・オンライン{2}勝",
   "{0}/5 deck slots": "デッキ {0}/5",
   "{0} permanent upgrades": "永続強化 {0}回",
   "{0} choice unlocks available. Choose five owned units in Deck.": "選択解放が{0}回可能です。デッキで所持ユニットを5体選んでください。",
@@ -626,7 +623,6 @@ const japanese={
   "Browser storage is unavailable. Export your save before closing the game.": "ブラウザーのストレージを使えません。ゲームを閉じる前にセーブを書き出してください。",
   " (set first password)": "（初回パスワードを設定）",
   " · 1 choice unlock": "・選択解放1回",
-  " · Shared profile": "・共有プロフィール",
   "⬆ TEMP LV.{0}": "⬆ 一時レベル{0}",
   "＋ RECRUIT LV.{0}": "＋ レベル{0}で加入",
   "Free upgrade · Lv.{0}": "無料強化・Lv.{0}",
@@ -738,7 +734,7 @@ function parse(v){try{return JSON.parse(v)}catch(e){return null}}
 const passMissions=[
   {stat:'matches',label:'Complete 5 matches',target:5,bonus:2},
   {stat:'wins',label:'Win 3 matches against AI',target:3,bonus:2},
-  {stat:'localWins',label:'Win 2 local 1v1 matches',target:2,bonus:2},
+  {stat:'localWins',label:'Win 2 online matches',target:2,bonus:2},
   {stat:'upgradeCount',label:'Make 3 permanent unit upgrades',target:3,bonus:3}
 ];
 const passMilestones=[
@@ -765,8 +761,18 @@ function cleanBattlePass(saved,stats){
   };
 }
 
+// Old local wins still count toward trophies and the former local-win missions.
+function playerMatchWins(player){
+  return player.localWins+player.onlineWins;
+}
+
 function trophyCount(player){
-  return player.wins+player.localWins+player.onlineWins;
+  return player.wins+playerMatchWins(player);
+}
+
+function passMissionProgress(stat,player){
+  const start=player.battlePass.start;
+  return stat==='localWins'?playerMatchWins(player)-playerMatchWins(start):player[stat]-start[stat];
 }
 
 function battlePassSteps(player){
@@ -835,10 +841,9 @@ function offers(){
 function rarityStyle(t){return `--rarity:${rarityInfo[t.rarity].color}`}
 function collectionBar(home=false){
   return `<div class="collectionbar">
-    <div><b>${tr("{0}/{1} units",profile.owned.length,roster.length)}</b><div class="muted">${tr("{0} matches · {1} solo wins · {2} local wins",profile.matches,profile.wins,profile.localWins)}</div></div>
+    <div><b>${tr("{0}/{1} units",profile.owned.length,roster.length)}</b><div class="muted">${tr("{0} matches · {1} solo wins · {2} online wins",profile.matches,profile.wins,profile.onlineWins)}</div></div>
     <div><b>${tr("{0}/5 deck slots",profile.deck.length)}</b><div class="muted">${tr("{0} permanent upgrades",profile.upgradeCount)}</div></div>
     <div><b>🏆 ${trophyCount(profile).toLocaleString()} · ${tr("Lifetime trophies")}</b><div class="muted">${tr("Battle Pass · Step {0}",battlePassSteps(profile))}</div></div>
-    ${profile.onlineWins?`<div><b>${tr("{0} online wins",profile.onlineWins)}</b></div>`:""}
   </div>${home?'':`<nav class="navtabs" aria-label="${tr("Game sections")}">${homeLinks.map(([action,label])=>`<button class="btn" data-action="${action}">${tr(label)}</button>`).join('')}</nav>`}`;
 }
 const aiDifficulties={
@@ -893,12 +898,11 @@ function menu(){
             </select>
           </div>
           <button class="primary" data-mode="ai" ${unavailable?'disabled':''}>${tr("Solo vs AI")} <span aria-hidden="true">→</span></button>
-          <button class="btn" data-mode="local" ${unavailable?'disabled':''}>${tr("1v1 Local")}</button>
           <button class="btn" data-action="online">${tr("Online 1v1")}</button>
         </div>
         <div class="mode-rewards">
           <span>${tr("Solo vs AI")} · <span id="aiWinReward" aria-live="polite">${winRewardLabel("ai",selectedDifficulty)}</span></span>
-          <span>${tr("1v1 Local")} · ${winRewardLabel("local")}</span>
+          <span>${tr("Online 1v1")} · ${winRewardLabel("online")}</span>
         </div>
         ${unavailable?`<p class="hint">${tr("Choose exactly five units in Deck to play.")}</p>`:''}
       </section>
@@ -923,7 +927,7 @@ function revealPage(animateResults=false){stop();s=null;screen.innerHTML=`${coll
 function pickRollUnit(includeLexr,featured=featuredEvent()){let x=Math.random()*100;let r;if(includeLexr){r=x<1?'LEXR':x<3.475?'EXR':x<13.375?'SSR':x<38.125?'SR':'R'}else{r=x<2.5?'EXR':x<12.5?'SSR':x<37.5?'SR':'R'}return r==='LEXR'?featured:random(roster.filter(u=>u.rarity===r))}
 function roll(n,includeLexr=false){let prices=includeLexr?lexrRollCosts:rollCosts;let featured=featuredEvent();if(s||summonTrigger||!Object.hasOwn(prices,n)||profile.gems<prices[n]||(includeLexr&&!featured))return;profile.gems-=prices[n];lastReveal=[];for(let i=0;i<n;i++){let t=pickRollUnit(includeLexr,featured),r=t.rarity,msg,args=[];if(!profile.owned.includes(t.id)){profile.owned.push(t.id);profile.levels[t.id]=1;msg="New unit"}else if(['LEXR','EXR','SSR'].includes(r)&&level(t)<7){profile.levels[t.id]++;profile.upgradeCount++;msg="Free upgrade · Lv.{0}";args=[level(t)]}else{let c={R:100,SR:250,SSR:750,EXR:1500,LEXR:2000}[r];profile.coins+=c;msg="+{0} coins";args=[c.toLocaleString()]}lastReveal.push({t,msg,args})}save();showSummon(n,includeLexr)}
 function unlock(id){if(s||profile.choices<=0||profile.owned.includes(id)||!roster.some(t=>t.id===id&&t.rarity!=='LEXR'))return;profile.choices--;profile.owned.push(id);profile.levels[id]=1;save();collection()}
-const missions=[{id:'matches',title:'Arena Explorer',desc:'Complete matches in either mode',count:()=>profile.matches,step:3,g:10,c:400},{id:'ai',title:'Tactical Master',desc:'Win matches against AI',count:()=>profile.wins,step:3,g:15,c:500},{id:'local',title:'Friendly Rivalry',desc:'Complete local 1v1 match victories',count:()=>profile.localWins,step:2,g:10,c:600},{id:'upgrade',title:'Training Camp',desc:'Permanently upgrade units',count:()=>profile.upgradeCount,step:3,g:10,c:400},{id:'collect',title:'Collection Builder',desc:'Collect additional unique units',count:()=>Math.max(0,profile.owned.length-starter.length),step:5,g:15,c:750,choice:1}];
+const missions=[{id:'matches',title:'Arena Explorer',desc:'Complete matches in either mode',count:()=>profile.matches,step:3,g:10,c:400},{id:'ai',title:'Tactical Master',desc:'Win matches against AI',count:()=>profile.wins,step:3,g:15,c:500},{id:'local',title:'Friendly Rivalry',desc:'Win online matches',count:()=>playerMatchWins(profile),step:2,g:10,c:600},{id:'upgrade',title:'Training Camp',desc:'Permanently upgrade units',count:()=>profile.upgradeCount,step:3,g:10,c:400},{id:'collect',title:'Collection Builder',desc:'Collect additional unique units',count:()=>Math.max(0,profile.owned.length-starter.length),step:5,g:15,c:750,choice:1}];
 function missionState(m){let tier=Math.max(0,Math.floor(Number(profile.missionClaims[m.id])||0)),target=(tier+1)*m.step;return {tier,target,count:m.count(),ready:m.count()>=target}}
 function missionPage(){stop();s=null;screen.innerHTML=`${collectionBar()}<h2>${tr("Missions")}</h2><p class="muted">${tr("Complete milestones and claim rewards. New milestones unlock after each claim; no timers or streaks.")}</p>${missions.map(m=>{let v=missionState(m);return `<section class="mission"><h3>${tr("{0} · Tier {1}", tr(m.title), v.tier+1)}</h3><div>${tr(m.desc)}</div><div class="progressline"><span style="width:${Math.min(100,v.count/v.target*100)}%"></span></div><div class="muted">${Math.min(v.count,v.target)} / ${v.target}</div><p class="reward">💎 ${m.g} · 🪙 ${m.c}${m.choice?tr(" · 1 choice unlock"):''}</p><button class="btn" data-claim="${m.id}" ${v.ready?'':'disabled'}>${v.ready?'Claim reward':'In progress'}</button></section>`}).join('')}`}
 function claim(id){if(s)return;let m=missions.find(m=>m.id===id);if(!m)return;let v=missionState(m);if(!v.ready)return;profile.missionClaims[id]=v.tier+1;profile.gems+=m.g;profile.coins+=m.c;profile.choices+=m.choice||0;save();missionPage()}
@@ -973,7 +977,7 @@ function battlePassPage(message=''){
       <div class="pass-grid">
         ${passMissions.map(mission=>{
           const {stat,label,target,bonus}=mission;
-          const count=profile[stat]-profile.battlePass.start[stat];
+          const count=passMissionProgress(stat,profile);
           const claimed=profile.battlePass.missions.includes(stat);
           const ready=count>=target&&!claimed;
           return `<article class="mission pass-card${ready?' pass-ready':''}">
@@ -991,7 +995,7 @@ function battlePassPage(message=''){
 function claimPassMission(stat){
   const mission=passMissions.find(entry=>entry.stat===stat);
   const pass=profile.battlePass;
-  if(s||!mission||pass.missions.includes(stat)||profile[stat]-pass.start[stat]<mission.target)return;
+  if(s||!mission||pass.missions.includes(stat)||passMissionProgress(stat,profile)<mission.target)return;
   pass.missions.push(stat);
   save();
   battlePassPage(tr("Added {0} Battle Pass steps.",mission.bonus));
@@ -1023,7 +1027,7 @@ function startEvent(id){if(s||!limitedUnits.some(t=>t.id===id)||profile.owned.in
 function claimEvent(id){let v=profile.eventProgress[id];if(s||!limitedUnits.some(t=>t.id===id)||!v||profile.matches-v.start<3||profile.owned.includes(id))return;profile.owned.push(id);profile.levels[id]=1;save();eventPage()}
 
 function begin(mode,difficulty=selectedDifficulty){
-  if(profile.deck.length!==5||(mode==='online'&&(!onlineRoom?.host||!onlineRoom.ready)))return;
+  if(!['ai','online'].includes(mode)||profile.deck.length!==5||(mode==='online'&&(!onlineRoom?.host||!onlineRoom.ready)))return;
   stop();
   if(!Object.hasOwn(aiDifficulties,difficulty))difficulty='easy';
   s={mode,difficulty,matchId:mode==='online'?++onlineRoom.matchId:0,score:[0,0],round:1,gemReward:0,coinReward:0,rewarded:false};
@@ -1120,12 +1124,10 @@ function finish(w){
     s.rewarded=true;
     profile.matches++;
     const aiWin=s.mode==='ai'&&s.score[0]>s.score[1];
-    const localWin=s.mode==='local'&&s.score[0]!==s.score[1];
     const onlineWin=s.mode==='online'&&s.score[0]>s.score[1];
     if(aiWin)profile.wins++;
     if(onlineWin)profile.onlineWins++;
-    if(localWin)profile.localWins++;
-    if(aiWin||localWin||onlineWin){
+    if(aiWin||onlineWin){
       const reward=matchReward(s.mode,s.difficulty);
       s.gemReward=reward.gems;
       s.coinReward=reward.coins;
@@ -1148,12 +1150,12 @@ function unit(u,side){
 }
 function card(t,i){let up=s.teams[s.side].find(u=>u.id===t.id&&u.lv<7),v=stats(t,up?up.lv+1:draftLevel(t,s.side));return `<button class="draft" data-pick="${i}" style="--accent:${t.color};${rarityStyle(t)}" ${!canControlSide(s.side)?'disabled':''}><div class="role">${tr(t.role).toUpperCase()}</div><div class="rarity">${t.rarity}</div><div class="face">${unitArt(t)}</div><h3>${t.name}</h3><div class="stats">♥ ${v.hp} &nbsp; ⚡ ${v.atk}</div><div class="description">${tr(t.desc)}</div><div class="choose ${up?'upgrade':''}">${up?tr("⬆ TEMP LV.{0}",up.lv+1):tr("＋ RECRUIT LV.{0}",draftLevel(t,s.side))}</div></button>`}
 function spellPanel(side){let disabled=s.used[side]||!canControlSide(side);return `<div class="spellpanel"><b class="${side?'red':'blue'}">${names(side)}</b> <span class="muted">${tr(s.used[side]?'Power used':'One power available')}</span><div class="spells">${[['✨ Renewal','+30% HP'],['⚡ Surge','+22% power'],['❄️ Frost','Freeze rivals']].map((p,i)=>`<button data-spell="${side}:${i}" ${disabled?'disabled':''}>${tr(p[0])}<small>${tr(p[1])}</small></button>`).join('')}</div></div>`}
-function render(){let html=`<div class="leavebar"><span class="muted">${s.phase==='end'?tr("Match complete"):tr("Match in progress")}</span><button class="btn leavebtn" data-action="leave">${s.phase==='end'?tr("Back to menu"):tr("Leave match")}</button></div><div class="scoreboard"><div class="blue"><div class="name">${names(0).toUpperCase()}</div><div class="score">${s.score[0]}</div></div><div class="center"><b>${tr("ROUND {0}", s.round)}</b><div class="muted">${s.mode==='ai'?tr("SOLO · {0}",tr(aiDifficulties[s.difficulty].label)):tr(s.mode==='online'?"ONLINE 1V1":"LOCAL 1V1")} · ${tr("BEST OF 3")}</div></div><div class="right red"><div class="name">${names(1).toUpperCase()}</div><div class="score">${s.score[1]}</div></div></div><div class="arena"><div class="circle" aria-hidden="true"></div><div class="fx-layer" aria-hidden="true"></div>${[0,1].map(side=>`<div class="army" data-side="${side}">${s.teams[side].length?s.teams[side].map(u=>unit(u,side)).join(''):`<div class="empty">${names(side)}<br>${tr("Awaiting draft")}</div>`}</div>`).join('')}</div>`;
+function render(){let html=`<div class="leavebar"><span class="muted">${s.phase==='end'?tr("Match complete"):tr("Match in progress")}</span><button class="btn leavebtn" data-action="leave">${s.phase==='end'?tr("Back to menu"):tr("Leave match")}</button></div><div class="scoreboard"><div class="blue"><div class="name">${names(0).toUpperCase()}</div><div class="score">${s.score[0]}</div></div><div class="center"><b>${tr("ROUND {0}", s.round)}</b><div class="muted">${s.mode==='ai'?tr("SOLO · {0}",tr(aiDifficulties[s.difficulty].label)):tr("ONLINE 1V1")} · ${tr("BEST OF 3")}</div></div><div class="right red"><div class="name">${names(1).toUpperCase()}</div><div class="score">${s.score[1]}</div></div></div><div class="arena"><div class="circle" aria-hidden="true"></div><div class="fx-layer" aria-hidden="true"></div>${[0,1].map(side=>`<div class="army" data-side="${side}">${s.teams[side].length?s.teams[side].map(u=>unit(u,side)).join(''):`<div class="empty">${names(side)}<br>${tr("Awaiting draft")}</div>`}</div>`).join('')}</div>`;
 if(s.mode==='online')html+=`<p class="online-indicator muted">${tr("You are Player {0}",onlineGuest()?2:1)}</p>`;
 if(s.phase==='draft'){html+=`<div class="phase"><h2 class="${s.side?'red':'blue'}">${s.mode==='ai'&&s.side===1?tr("Rival AI is choosing…"):names(s.side)+tr(" — choose a unit")}</h2><div class="muted">${tr("Draft {0} of 3 · {1} · Duplicate picks temporarily upgrade your units", s.pair+1, tr(s.within?"Second pick":"First pick"))}</div><div class="pips">${[0,1,2].map(i=>`<span class="pip ${i<s.pair?'on':''}"></span>`).join('')}</div></div><div class="drafts">${s.offer.map(card).join('')}</div>`}
 else if(s.phase==='ready'){html+=`<div class="banner"><h2>${tr("Squads ready!")}</h2><p class="muted">${tr("Each side can activate one special power during the battle.")}</p>${speedControls()}<button class="primary" data-action="start" ${onlineGuest()?'disabled':''}>${tr(onlineGuest()?"Waiting for the host":"START BATTLE")}</button></div>`}
 else if(s.phase==='battle'){html+=`<div class="phase"><h2>${tr("Arena active")}</h2><div class="muted">${tr("Turn {0} / 80 · Activate a power at the right moment", s.turn)}</div></div>${speedControls()}<div class="spellgrid">${spellPanel(0)}${spellPanel(1)}</div>`}
-else{let title=s.phase==='end'?(s.score[0]===s.score[1]?tr("Match drawn"):tr("🏆 {0} {1} the match!",names(s.score[0]>s.score[1]?0:1),s.mode==="ai"&&s.score[0]>s.score[1]?"win":"wins")):s.winner===null?tr("Round drawn"):tr("{0} {1} the round!",names(s.winner),s.mode==="ai"&&s.winner===0?"win":"wins");html+=`<div class="banner"><h2>${title}</h2><p class="muted">${s.phase==='end'?`${tr("Final score: {0}", s.score.join(' – '))}`:tr("A fresh draft awaits in the next round.")}</p>${s.phase==='end'?`<div class="gem-earned">${s.gemReward?tr("💎 +{0} gems · 🪙 +{1} coins",s.gemReward,s.coinReward.toLocaleString()):tr("No gems earned this match")}</div>${s.gemReward?`<p class="pass-match-summary">${tr("+1 trophy · +1 Battle Pass step")}</p>`:""}<p class="muted">${tr("Gem balance: {0} · Coins: {1}", profile.gems, profile.coins)}${s.mode==='local'?tr(" · Shared profile"):''}</p>`:''}<button class="primary" data-action="${s.phase==='end'?'rematch':'next'}" ${onlineGuest()?'disabled':''}>${onlineGuest()?tr("Waiting for the host"):s.phase==='end'?'REMATCH':'NEXT ROUND'}</button>${s.phase==='end'&&s.mode!=='online'?'<button class="btn" data-action="reveal-page" style="margin:8px">'+tr("Unit rolls")+'</button>':''}</div>`}
+else{let title=s.phase==='end'?(s.score[0]===s.score[1]?tr("Match drawn"):tr("🏆 {0} {1} the match!",names(s.score[0]>s.score[1]?0:1),s.mode==="ai"&&s.score[0]>s.score[1]?"win":"wins")):s.winner===null?tr("Round drawn"):tr("{0} {1} the round!",names(s.winner),s.mode==="ai"&&s.winner===0?"win":"wins");html+=`<div class="banner"><h2>${title}</h2><p class="muted">${s.phase==='end'?`${tr("Final score: {0}", s.score.join(' – '))}`:tr("A fresh draft awaits in the next round.")}</p>${s.phase==='end'?`<div class="gem-earned">${s.gemReward?tr("💎 +{0} gems · 🪙 +{1} coins",s.gemReward,s.coinReward.toLocaleString()):tr("No gems earned this match")}</div>${s.gemReward?`<p class="pass-match-summary">${tr("+1 trophy · +1 Battle Pass step")}</p>`:""}<p class="muted">${tr("Gem balance: {0} · Coins: {1}", profile.gems, profile.coins)}</p>`:''}<button class="primary" data-action="${s.phase==='end'?'rematch':'next'}" ${onlineGuest()?'disabled':''}>${onlineGuest()?tr("Waiting for the host"):s.phase==='end'?'REMATCH':'NEXT ROUND'}</button>${s.phase==='end'&&s.mode!=='online'?'<button class="btn" data-action="reveal-page" style="margin:8px">'+tr("Unit rolls")+'</button>':''}</div>`}
 screen.innerHTML=html+`<div class="log" aria-live="polite">${s.log}</div><div class="hint">${tr(s.mode==='online'?"Original fantasy characters · Online private room":"Original fantasy characters · Local offline gameplay")}</div>`;queueBattleEffects();publishOnlineState()}
 const reducedMotion=matchMedia('(prefers-reduced-motion: reduce)');
 const summonDialog=document.querySelector('#summonDialog');
@@ -1541,9 +1543,7 @@ function onlineGuest(){
 }
 
 function canControlSide(side){
-  if(s.mode==='ai')return side===0;
-  if(s.mode==='online')return side===(onlineGuest()?1:0);
-  return true;
+  return side===(onlineGuest()?1:0);
 }
 
 function draftLevel(unit,side){
