@@ -367,6 +367,7 @@ header{display:flex;align-items:center;justify-content:space-between;gap:12px;mi
 .pass-card.pass-ready{border-color:#b5cb8e;background:linear-gradient(145deg,#2f4034,#192a24)}
 .pass-card .reward{margin:8px 0}
 .pass-match-summary{color:var(--gold);font-weight:700}
+.online-panel{display:grid;gap:10px}.online-panel>button{justify-self:start}.online-panel form{margin:4px 0}.online-status{min-height:1.5em}.room-code{display:flex;flex-wrap:wrap;gap:8px 12px;align-items:center;padding:10px 12px;border:1px solid var(--line);border-radius:9px}.room-code strong{font-family:ui-monospace,monospace;letter-spacing:.1em;color:var(--gold);user-select:all}.online-indicator{color:var(--blue);margin:4px 0 9px}
 </style></head><body><main id="app"><header><div class="brand"><span class="brand-mark" aria-hidden="true">✦</span><div><div class="logo">DRAFT RIVALS</div><div class="eyebrow"><span id="headerSubtitle">DAILY LEGENDS</span> · V9.2</div></div></div><div class="header-actions"><div class="gem-wallet" aria-label="Gem balance">💎 <span id="gemBalance">0</span></div><div class="gem-wallet coins">🪙 <span id="coinBalance">0</span></div><button class="btn" id="account">Profile</button><button class="btn" id="home">Main menu</button></div></header><div id="screen"></div></main>
 <dialog id="summonDialog" class="roll-dialog" aria-labelledby="summonTitle">
   <div class="roll-stage">
@@ -385,6 +386,31 @@ header{display:flex;align-items:center;justify-content:space-between;gap:12px;mi
 // Keep the interface preference separate from player profiles and saves.
 const languageKey='draft-rivals-language-v1';
 const japanese={
+  "Online 1v1": "オンライン1対1",
+  "ONLINE 1V1": "オンライン1対1",
+  "{0} online wins": "オンライン{0}勝",
+  "Create a private room and share its code with a friend. Each player brings their own five-unit deck.": "プライベートルームを作り、コードを友だちと共有してください。各プレイヤーは自分の5体のデッキを使います。",
+  "Room code": "ルームコード",
+  "Copy code": "コードをコピー",
+  "Create room": "ルームを作る",
+  "Join room": "参加する",
+  "Leave room": "ルームを退出",
+  "Start online match": "オンライン対戦開始",
+  "Connecting…": "接続中…",
+  "Waiting for a friend to join…": "友だちの参加を待っています…",
+  "Opponent connected. Start when ready.": "対戦相手が接続しました。準備ができたら開始してください。",
+  "Opponent connected. Waiting for the host to start…": "対戦相手が接続しました。ホストの開始を待っています…",
+  "Enter the 10-character room code.": "10文字のルームコードを入力してください。",
+  "Could not connect. Check the room code or try another network.": "接続できませんでした。ルームコードを確認するか、別のネットワークを試してください。",
+  "This room could not verify the other player’s deck.": "相手のデッキを確認できませんでした。",
+  "Online service disconnected. Try creating or joining again.": "オンラインサービスとの接続が切れました。もう一度ルームを作るか参加してください。",
+  "Online service is unavailable. Try again later.": "オンラインサービスを利用できません。時間をおいてお試しください。",
+  "Room disconnected. You can create or join another room.": "ルームとの接続が切れました。別のルームを作るか参加できます。",
+  "Room code copied.": "ルームコードをコピーしました。",
+  "Select the room code to copy it.": "ルームコードを選択してコピーしてください。",
+  "Waiting for the host": "ホストの操作を待っています",
+  "You are Player {0}": "あなたはプレイヤー{0}です",
+  "Original fantasy characters · Online private room": "オリジナルキャラクター・オンラインのプライベートルーム",
   "Battle Pass": "バトルパス",
   "Battle Pass progress": "バトルパスの進行状況",
   "Battle Pass missions": "バトルパスミッション",
@@ -726,7 +752,7 @@ const passMilestones=[
 ];
 
 function cleanBattlePass(saved,stats){
-  const start=Object.fromEntries(passMissions.map(({stat})=>{
+  const start=Object.fromEntries([...passMissions.map(mission=>mission.stat),'onlineWins'].map(stat=>{
     const old=saved?.start?.[stat];
     return [stat,Number.isSafeInteger(old)&&old>=0?Math.min(old,stats[stat]):stats[stat]];
   }));
@@ -740,7 +766,7 @@ function cleanBattlePass(saved,stats){
 }
 
 function trophyCount(player){
-  return player.wins+player.localWins;
+  return player.wins+player.localWins+player.onlineWins;
 }
 
 function battlePassSteps(player){
@@ -749,7 +775,7 @@ function battlePassSteps(player){
   return trophyCount(player)-trophyCount(start)+bonus;
 }
 function fresh(){
-  const profile={owned:[...starter],matches:0,wins:0,localWins:0,gems:50,coins:0,levels:{},deck:starter.slice(0,5),missionClaims:{},upgradeCount:0,choices:0,eventProgress:{},limitedReveals:{},version:9};
+  const profile={owned:[...starter],matches:0,wins:0,localWins:0,onlineWins:0,gems:50,coins:0,levels:{},deck:starter.slice(0,5),missionClaims:{},upgradeCount:0,choices:0,eventProgress:{},limitedReveals:{},version:9};
   profile.battlePass=cleanBattlePass(null,profile);
   return profile;
 }
@@ -758,7 +784,7 @@ function cleanProfile(saved){let out=fresh();if(!saved||!Array.isArray(saved.own
  if(!Number.isFinite(Number(saved.version))||Number(saved.version)<5)out.gems=(Number(saved.gems)||0)+50+5*(Number(saved.reveals)||0);
  out.version=9;let oldEvents=out.eventProgress&&typeof out.eventProgress==='object'?out.eventProgress:{};out.eventProgress={};for(const t of roster.filter(x=>x.rarity==='LEXR')){let v=oldEvents[t.id];if(v&&Number.isSafeInteger(v.start)&&v.start>=0)out.eventProgress[t.id]={start:Math.min(v.start,Number(out.matches)||0)};}
  let oldReveals=out.limitedReveals;out.limitedReveals={};for(const t of roster.filter(x=>x.rarity==='LEXR'))if(oldReveals&&oldReveals[t.id]===true)out.limitedReveals[t.id]=true;
- for(const k of ['gems','coins','matches','wins','localWins','upgradeCount','choices'])if(!Number.isSafeInteger(out[k])||out[k]<0)out[k]=0;
+ for(const k of ['gems','coins','matches','wins','localWins','onlineWins','upgradeCount','choices'])if(!Number.isSafeInteger(out[k])||out[k]<0)out[k]=0;
  let oldLevels=out.levels&&typeof out.levels==='object'?out.levels:{};out.levels={};for(const id of out.owned)out.levels[id]=Math.max(1,Math.min(MAX_LEVEL,Math.floor(Number(oldLevels[id])||1)));
  let oldClaims=out.missionClaims&&typeof out.missionClaims==='object'?out.missionClaims:{};out.missionClaims={};for(const [k,v] of Object.entries(oldClaims))if(/^[a-zA-Z0-9_-]{1,40}$/.test(k)&&Number.isSafeInteger(v)&&v>=0&&k!=='__proto__')out.missionClaims[k]=v;
  out.deck=[...new Set((Array.isArray(out.deck)?out.deck:starter).filter(id=>out.owned.includes(id)))].slice(0,5);
@@ -796,19 +822,23 @@ async function accountTask(fn){if(busy)return;busy=true;document.querySelector('
 function accountPage(){stop();s=null;updateWallet();screen.innerHTML=`<section class="accountpanel"><h2>${tr("Player profiles")}</h2><p>${tr("Playing as {0} · {1} units · {2} matches", `<b>${safeText(active)}</b>`, profile.owned.length, profile.matches)}</p><p class="muted">${tr("Profiles are specific to this browser and page origin. If a saved name is missing after an update, import its encrypted JSON backup. Named profiles are encrypted on this browser and require a password each time you log in. Guest is not protected. Use a unique game-only password; there is no online recovery or cloud sync. Log out before handing over your device.")}</p>${!cryptoReady()?'<p class="reward">'+tr("Password encryption is unavailable in this preview. Download/open the HTML in Chrome or Safari, or use HTTPS hosting. Guest play remains available.")+'</p>':''}${!storageOK?'<p class="reward">'+tr("Browser storage is unavailable. Export your save before closing the game.")+'</p>':''}<div class="status" role="status">${safeText(accountMessage)}</div>${active!==guest?'<button class="btn" data-action="logout">'+tr("Log out / lock profile")+'</button>':''}<form id="profileSwitch"><label for="profileList">${tr("Log in to a profile")}</label><select id="profileList"><option value="">${tr("Choose a saved profile")}</option>${Object.keys(accounts).filter(n=>n!==guest).map(n=>`<option value="${safeText(n)}">${safeText(n)}${isProtected(accounts[n])?'':tr(" (set first password)")}</option>`).join('')}</select><label for="loginPassword">${tr("Password (or set first password for a legacy profile)")}</label><input id="loginPassword" type="password" maxlength="128" autocomplete="current-password" required><button class="btn" type="submit" ${Object.keys(accounts).length<=1||!cryptoReady()||!storageOK?'disabled':''}>${tr("Log in")}</button></form><form id="profileCreate"><label for="profileName">${tr("Create a profile")}</label><input id="profileName" maxlength="24" placeholder="${tr("Choose a player name")}" required autocomplete="off"><label for="newPassword">${tr("New game password")}</label><input id="newPassword" type="password" minlength="8" maxlength="128" required autocomplete="new-password"><label for="repeatPassword">${tr("Confirm password")}</label><input id="repeatPassword" type="password" minlength="8" maxlength="128" required autocomplete="new-password"><label><input style="width:auto" type="checkbox" id="copyProgress" ${active===guest?'checked':''}> ${tr("Keep current progress in the new profile")}</label><button class="btn" type="submit" ${!cryptoReady()||!storageOK?'disabled':''}>${tr("Create profile")}</button></form><h3>${tr("Save backup")}</h3><button class="btn" data-action="export-profile">${tr("Export save (.json)")}</button><form id="profileImportForm"><label for="profileImport">${tr("Import a compatible backup")}</label><input type="file" id="profileImport" accept=".json,application/json" required><label for="importPassword">${tr("Backup password (or new password for an old unprotected backup)")}</label><input id="importPassword" type="password" minlength="8" maxlength="128" required autocomplete="off"><button class="btn" type="submit" ${!cryptoReady()||!storageOK?'disabled':''}>${tr("Import save")}</button></form><p class="muted">${tr("Imports create a separate profile. Old profiles and backups without passwords must be protected by their owner on first use.")}</p><button class="btn" data-action="menu">${tr("Back to menu")}</button></section>`;
  document.querySelector('#profileSwitch').onsubmit=e=>{e.preventDefault();let n=document.querySelector('#profileList').value,p=document.querySelector('#loginPassword').value;if(!n){accountMessage=tr("Select a saved profile first.");accountPage();return}accountTask(()=>switchProfile(n,p))};document.querySelector('#profileCreate').onsubmit=e=>{e.preventDefault();let n=document.querySelector('#profileName').value,c=document.querySelector('#copyProgress').checked,p=document.querySelector('#newPassword').value,r=document.querySelector('#repeatPassword').value;accountTask(()=>createProfile(n,c,p,r))};document.querySelector('#profileImportForm').onsubmit=e=>{e.preventDefault();let file=document.querySelector('#profileImport').files[0],p=document.querySelector('#importPassword').value;if(!file)return;accountTask(async()=>{if(file.size>1000000)throw Error(tr("Save file is too large."));await importProfile(await file.text(),p)})};
 }
-function leaveMatch(toProfile=false){if(s&&s.phase!=='end'&&!confirm(tr("Leave this match? Unfinished matches give no rewards. Your saved progress is kept.")))return false;stop();s=null;if(toProfile)accountPage();else menu();return true}
+function leaveMatch(toProfile=false){if(s&&s.phase!=='end'&&!confirm(tr("Leave this match? Unfinished matches give no rewards. Your saved progress is kept.")))return false;closeOnline();stop();s=null;if(toProfile)accountPage();else menu();return true}
 function level(t){return profile.levels[t.id]||1}
 function stats(t,l=level(t)){return {hp:Math.round(t.hp*(1+.15*(l-1))),atk:Math.round(t.atk*(1+.15*(l-1)))}}
 function updateWallet(){document.querySelector('#gemBalance').textContent=profile.gems.toLocaleString();document.querySelector('#coinBalance').textContent=profile.coins.toLocaleString()}
 function save(){persist();updateWallet();document.querySelector('#account').textContent=tr("Profile · {0}", active)}
 function pool(){return roster.filter(t=>profile.deck.includes(t.id))}
-function offers(){return shuffled(pool()).slice(0,3)}
+function offers(){
+  const available=s.mode==='online'?onlineRoom.decks[s.side].map(entry=>onlineUnitById.get(entry.id)):pool();
+  return shuffled(available).slice(0,3);
+}
 function rarityStyle(t){return `--rarity:${rarityInfo[t.rarity].color}`}
 function collectionBar(home=false){
   return `<div class="collectionbar">
     <div><b>${tr("{0}/{1} units",profile.owned.length,roster.length)}</b><div class="muted">${tr("{0} matches · {1} solo wins · {2} local wins",profile.matches,profile.wins,profile.localWins)}</div></div>
     <div><b>${tr("{0}/5 deck slots",profile.deck.length)}</b><div class="muted">${tr("{0} permanent upgrades",profile.upgradeCount)}</div></div>
     <div><b>🏆 ${trophyCount(profile).toLocaleString()} · ${tr("Lifetime trophies")}</b><div class="muted">${tr("Battle Pass · Step {0}",battlePassSteps(profile))}</div></div>
+    ${profile.onlineWins?`<div><b>${tr("{0} online wins",profile.onlineWins)}</b></div>`:""}
   </div>${home?'':`<nav class="navtabs" aria-label="${tr("Game sections")}">${homeLinks.map(([action,label])=>`<button class="btn" data-action="${action}">${tr(label)}</button>`).join('')}</nav>`}`;
 }
 const aiDifficulties={
@@ -864,6 +894,7 @@ function menu(){
           </div>
           <button class="primary" data-mode="ai" ${unavailable?'disabled':''}>${tr("Solo vs AI")} <span aria-hidden="true">→</span></button>
           <button class="btn" data-mode="local" ${unavailable?'disabled':''}>${tr("1v1 Local")}</button>
+          <button class="btn" data-action="online">${tr("Online 1v1")}</button>
         </div>
         <div class="mode-rewards">
           <span>${tr("Solo vs AI")} · <span id="aiWinReward" aria-live="polite">${winRewardLabel("ai",selectedDifficulty)}</span></span>
@@ -992,16 +1023,16 @@ function startEvent(id){if(s||!limitedUnits.some(t=>t.id===id)||profile.owned.in
 function claimEvent(id){let v=profile.eventProgress[id];if(s||!limitedUnits.some(t=>t.id===id)||!v||profile.matches-v.start<3||profile.owned.includes(id))return;profile.owned.push(id);profile.levels[id]=1;save();eventPage()}
 
 function begin(mode,difficulty=selectedDifficulty){
-  if(profile.deck.length!==5)return;
+  if(profile.deck.length!==5||(mode==='online'&&(!onlineRoom?.host||!onlineRoom.ready)))return;
   stop();
   if(!Object.hasOwn(aiDifficulties,difficulty))difficulty='easy';
-  s={mode,difficulty,score:[0,0],round:1,gemReward:0,coinReward:0,rewarded:false};
+  s={mode,difficulty,matchId:mode==='online'?++onlineRoom.matchId:0,score:[0,0],round:1,gemReward:0,coinReward:0,rewarded:false};
   newRound();
 }
 function names(side){return s.mode==='ai'?(side?tr("Rival AI"):tr("You")):tr("Player {0}", side+1)}
-function newRound(){Object.assign(s,{phase:'draft',teams:[[],[]],pair:0,first:(s.round-1)%2,side:(s.round-1)%2,within:0,offer:offers(),used:[false,false],turn:0,log:tr("Choose a unit to begin."),winner:null,last:[],visualTurn:0,visualIntro:false,visualPowers:[]});render();maybeAI()}
-function add(side,t){let u=s.teams[side].find(x=>x.id===t.id&&x.lv<7);if(u){u.lv++;let v=stats(t,u.lv);u.max=v.hp;u.hp=u.max;u.power=v.atk;return '{0} temporarily upgraded {1}.'}let lv=level(t),v=stats(t,lv);s.teams[side].push({...t,key:++serial,lv,max:v.hp,hp:v.hp,power:v.atk,frozen:0});return '{0} recruited {1}.'}
-function pick(i,ai=false){if(!s||s.phase!=='draft'||(s.mode==='ai'&&s.side===1&&!ai))return;let t=s.offer[i];if(!t)return;const side=s.side;s.log=tr(add(side,t),names(side),t.name);s.offer.splice(i,1);if(s.within===0){s.within=1;s.side=1-side}else{s.pair++;s.within=0;s.first=1-s.first;s.side=s.first;if(s.pair>=3){s.phase='ready';s.offer=[]}else{s.offer=offers()}}render();maybeAI()}
+function newRound(){Object.assign(s,{phase:'draft',teams:[[],[]],pair:0,first:(s.round-1)%2,side:(s.round-1)%2,within:0,offer:[],used:[false,false],turn:0,log:tr("Choose a unit to begin."),winner:null,last:[],visualTurn:0,visualIntro:false,visualPowers:[]});s.offer=offers();render();maybeAI()}
+function add(side,t){let u=s.teams[side].find(x=>x.id===t.id&&x.lv<7);if(u){u.lv++;let v=stats(t,u.lv);u.max=v.hp;u.hp=u.max;u.power=v.atk;return '{0} temporarily upgraded {1}.'}let lv=draftLevel(t,side),v=stats(t,lv);s.teams[side].push({...t,key:++serial,lv,max:v.hp,hp:v.hp,power:v.atk,frozen:0});return '{0} recruited {1}.'}
+function pick(i,ai=false){if(!s||s.phase!=='draft'||(!canControlSide(s.side)&&!ai))return;let t=s.offer[i];if(!t)return;const side=s.side;s.log=tr(add(side,t),names(side),t.name);s.offer.splice(i,1);if(s.within===0){s.within=1;s.side=1-side;if(s.mode==='online')s.offer=offers()}else{s.pair++;s.within=0;s.first=1-s.first;s.side=s.first;if(s.pair>=3){s.phase='ready';s.offer=[]}else{s.offer=offers()}}render();maybeAI()}
 function maybeAI(){
   if(!s||s.mode!=='ai'||s.phase!=='draft'||s.side!==1)return;
   const current=s;
@@ -1072,13 +1103,13 @@ function damageAmount(unit,power){
 }
 function hit(u,p){u.hp=Math.max(0,u.hp-damageAmount(u,p))}
 function act(side){let team=alive(side),enemy=alive(1-side);if(!team.length||!enemy.length)return '';let u=team[(s.turn-1)%team.length];if(u.frozen){u.frozen--;return tr("{0} is frozen",u.name)}let guards=enemy.filter(v=>v.role==='Guardian');let v=guards.length&&Math.random()<.7?random(guards):random(enemy);let p=u.power*(.85+Math.random()*.3);if(!originalRarity[u.id]&&u.role==='Striker'&&Math.random()<.25)p*=1.5;if(u.id==='bot'&&Math.random()<.28)p*=1.8;if(u.id==='comet'&&Math.random()<.2)p*=1.5;hit(v,p);s.last.push([u.key,v.key]);if((u.id==='owl'||!originalRarity[u.id]&&u.role==='Mystic')&&enemy.length>1)hit(random(enemy.filter(x=>x!==v)),u.power*(u.rarity==='LEXR'?.75:.5));if((u.id==='dragon'||!originalRarity[u.id]&&u.role==='Controller')&&Math.random()<.27)v.frozen=1;if(u.id==='cloud'&&Math.random()<.25)v.power=Math.max(5,Math.round(v.power*.9));if(u.role==='Healer'){let friend=[...team].sort((a,b)=>a.hp/a.max-b.hp/b.max)[0];friend.hp=Math.min(friend.max,friend.hp+Math.round((u.rarity==='LEXR'?20:12)*(1+.15*(u.lv-1))))}return u.name+' → '+v.name}
-function start(){if(!s||s.phase!=='ready')return;s.phase='battle';s.visualIntro=true;s.log=tr("Arena active! Each player can use one power.");render();scheduleBattle()}
+function start(){if(!s||onlineGuest()||s.phase!=='ready')return;s.phase='battle';s.visualIntro=true;s.log=tr("Arena active! Each player can use one power.");render();scheduleBattle()}
 function scheduleBattle(){stop();if(s&&s.phase==='battle')timer=setInterval(tick,550/battleSpeed)}
-function setSpeed(n){if(![1,2,3].includes(n)||!s||!['ready','battle'].includes(s.phase))return;battleSpeed=n;scheduleBattle();render()}
-function speedControls(){return `<div class="speedbar" role="group" aria-label="${tr("Battle speed")}"><span>${tr("Battle speed")}</span>${[1,2,3].map(n=>`<button class="btn ${battleSpeed===n?'speedactive':''}" data-speed="${n}" aria-pressed="${battleSpeed===n}">${n}×</button>`).join('')}</div>`}
+function setSpeed(n){if(onlineGuest()||![1,2,3].includes(n)||!s||!['ready','battle'].includes(s.phase))return;battleSpeed=n;scheduleBattle();render()}
+function speedControls(){return `<div class="speedbar" role="group" aria-label="${tr("Battle speed")}"><span>${tr("Battle speed")}</span>${[1,2,3].map(n=>`<button class="btn ${battleSpeed===n?'speedactive':''}" data-speed="${n}" aria-pressed="${battleSpeed===n}" ${onlineGuest()?'disabled':''}>${n}×</button>`).join('')}</div>`}
 function total(side){return alive(side).reduce((a,u)=>a+u.hp,0)}
-function tick(){if(!s||s.phase!=='battle'){stop();return}s.turn++;s.last=[];let first=(s.turn+s.round)%2;let a=act(first),b=act(1-first);s.log=[a,b].filter(Boolean).join(' · ');useAIPower();if(s.phase!=='battle')return;if(!alive(0).length||!alive(1).length||s.turn>=80){finish(total(0)===total(1)?null:total(0)>total(1)?0:1);return}render()}
-function spell(side,p,ai=false){if(!s||s.phase!=='battle'||s.used[side]||(s.mode==='ai'&&side===1&&!ai)||!alive(side).length)return;s.used[side]=true;s.visualPowers.push([side,p]);if(p===0)alive(side).forEach(u=>u.hp=Math.min(u.max,u.hp+Math.round(u.max*.3)));if(p===1)alive(side).forEach(u=>u.power=Math.round(u.power*1.22));if(p===2)alive(1-side).forEach(u=>{hit(u,16);u.frozen=1});s.log=tr("{0} used {1}!", names(side), tr(["Renewal","Surge","Frost Wave"][p]));if(!alive(1-side).length){finish(side);return}render()}
+function tick(){if(!s||s.phase!=='battle'){stop();return}s.turn++;s.last=[];let first=(s.turn+s.round)%2;let a=act(first),b=act(1-first);s.log=[a,b].filter(Boolean).join(' · ');useAIPower();if(!s||s.phase!=='battle')return;if(!alive(0).length||!alive(1).length||s.turn>=80){finish(total(0)===total(1)?null:total(0)>total(1)?0:1);return}render()}
+function spell(side,p,ai=false){if(!s||s.phase!=='battle'||s.used[side]||(!canControlSide(side)&&!ai)||!alive(side).length)return;s.used[side]=true;s.visualPowers.push([side,p]);if(p===0)alive(side).forEach(u=>u.hp=Math.min(u.max,u.hp+Math.round(u.max*.3)));if(p===1)alive(side).forEach(u=>u.power=Math.round(u.power*1.22));if(p===2)alive(1-side).forEach(u=>{hit(u,16);u.frozen=1});s.log=tr("{0} used {1}!", names(side), tr(["Renewal","Surge","Frost Wave"][p]));if(!alive(1-side).length){finish(side);return}render()}
 function finish(w){
   if(!s||s.phase!=='battle')return;
   stop();
@@ -1090,9 +1121,11 @@ function finish(w){
     profile.matches++;
     const aiWin=s.mode==='ai'&&s.score[0]>s.score[1];
     const localWin=s.mode==='local'&&s.score[0]!==s.score[1];
+    const onlineWin=s.mode==='online'&&s.score[0]>s.score[1];
     if(aiWin)profile.wins++;
+    if(onlineWin)profile.onlineWins++;
     if(localWin)profile.localWins++;
-    if(aiWin||localWin){
+    if(aiWin||localWin||onlineWin){
       const reward=matchReward(s.mode,s.difficulty);
       s.gemReward=reward.gems;
       s.coinReward=reward.coins;
@@ -1113,14 +1146,15 @@ function unit(u,side){
     </div>
   </div>`;
 }
-function card(t,i){let up=s.teams[s.side].find(u=>u.id===t.id&&u.lv<7),v=stats(t,up?up.lv+1:level(t));return `<button class="draft" data-pick="${i}" style="--accent:${t.color};${rarityStyle(t)}" ${s.mode==='ai'&&s.side===1?'disabled':''}><div class="role">${tr(t.role).toUpperCase()}</div><div class="rarity">${t.rarity}</div><div class="face">${unitArt(t)}</div><h3>${t.name}</h3><div class="stats">♥ ${v.hp} &nbsp; ⚡ ${v.atk}</div><div class="description">${tr(t.desc)}</div><div class="choose ${up?'upgrade':''}">${up?tr("⬆ TEMP LV.{0}",up.lv+1):tr("＋ RECRUIT LV.{0}",level(t))}</div></button>`}
-function spellPanel(side){let disabled=s.used[side]||s.mode==='ai'&&side===1;return `<div class="spellpanel"><b class="${side?'red':'blue'}">${names(side)}</b> <span class="muted">${tr(s.used[side]?'Power used':'One power available')}</span><div class="spells">${[['✨ Renewal','+30% HP'],['⚡ Surge','+22% power'],['❄️ Frost','Freeze rivals']].map((p,i)=>`<button data-spell="${side}:${i}" ${disabled?'disabled':''}>${tr(p[0])}<small>${tr(p[1])}</small></button>`).join('')}</div></div>`}
-function render(){let html=`<div class="leavebar"><span class="muted">${s.phase==='end'?tr("Match complete"):tr("Match in progress")}</span><button class="btn leavebtn" data-action="leave">${s.phase==='end'?tr("Back to menu"):tr("Leave match")}</button></div><div class="scoreboard"><div class="blue"><div class="name">${names(0).toUpperCase()}</div><div class="score">${s.score[0]}</div></div><div class="center"><b>${tr("ROUND {0}", s.round)}</b><div class="muted">${s.mode==='ai'?tr("SOLO · {0}",tr(aiDifficulties[s.difficulty].label)):tr("LOCAL 1V1")} · ${tr("BEST OF 3")}</div></div><div class="right red"><div class="name">${names(1).toUpperCase()}</div><div class="score">${s.score[1]}</div></div></div><div class="arena"><div class="circle" aria-hidden="true"></div><div class="fx-layer" aria-hidden="true"></div>${[0,1].map(side=>`<div class="army" data-side="${side}">${s.teams[side].length?s.teams[side].map(u=>unit(u,side)).join(''):`<div class="empty">${names(side)}<br>${tr("Awaiting draft")}</div>`}</div>`).join('')}</div>`;
+function card(t,i){let up=s.teams[s.side].find(u=>u.id===t.id&&u.lv<7),v=stats(t,up?up.lv+1:draftLevel(t,s.side));return `<button class="draft" data-pick="${i}" style="--accent:${t.color};${rarityStyle(t)}" ${!canControlSide(s.side)?'disabled':''}><div class="role">${tr(t.role).toUpperCase()}</div><div class="rarity">${t.rarity}</div><div class="face">${unitArt(t)}</div><h3>${t.name}</h3><div class="stats">♥ ${v.hp} &nbsp; ⚡ ${v.atk}</div><div class="description">${tr(t.desc)}</div><div class="choose ${up?'upgrade':''}">${up?tr("⬆ TEMP LV.{0}",up.lv+1):tr("＋ RECRUIT LV.{0}",draftLevel(t,s.side))}</div></button>`}
+function spellPanel(side){let disabled=s.used[side]||!canControlSide(side);return `<div class="spellpanel"><b class="${side?'red':'blue'}">${names(side)}</b> <span class="muted">${tr(s.used[side]?'Power used':'One power available')}</span><div class="spells">${[['✨ Renewal','+30% HP'],['⚡ Surge','+22% power'],['❄️ Frost','Freeze rivals']].map((p,i)=>`<button data-spell="${side}:${i}" ${disabled?'disabled':''}>${tr(p[0])}<small>${tr(p[1])}</small></button>`).join('')}</div></div>`}
+function render(){let html=`<div class="leavebar"><span class="muted">${s.phase==='end'?tr("Match complete"):tr("Match in progress")}</span><button class="btn leavebtn" data-action="leave">${s.phase==='end'?tr("Back to menu"):tr("Leave match")}</button></div><div class="scoreboard"><div class="blue"><div class="name">${names(0).toUpperCase()}</div><div class="score">${s.score[0]}</div></div><div class="center"><b>${tr("ROUND {0}", s.round)}</b><div class="muted">${s.mode==='ai'?tr("SOLO · {0}",tr(aiDifficulties[s.difficulty].label)):tr(s.mode==='online'?"ONLINE 1V1":"LOCAL 1V1")} · ${tr("BEST OF 3")}</div></div><div class="right red"><div class="name">${names(1).toUpperCase()}</div><div class="score">${s.score[1]}</div></div></div><div class="arena"><div class="circle" aria-hidden="true"></div><div class="fx-layer" aria-hidden="true"></div>${[0,1].map(side=>`<div class="army" data-side="${side}">${s.teams[side].length?s.teams[side].map(u=>unit(u,side)).join(''):`<div class="empty">${names(side)}<br>${tr("Awaiting draft")}</div>`}</div>`).join('')}</div>`;
+if(s.mode==='online')html+=`<p class="online-indicator muted">${tr("You are Player {0}",onlineGuest()?2:1)}</p>`;
 if(s.phase==='draft'){html+=`<div class="phase"><h2 class="${s.side?'red':'blue'}">${s.mode==='ai'&&s.side===1?tr("Rival AI is choosing…"):names(s.side)+tr(" — choose a unit")}</h2><div class="muted">${tr("Draft {0} of 3 · {1} · Duplicate picks temporarily upgrade your units", s.pair+1, tr(s.within?"Second pick":"First pick"))}</div><div class="pips">${[0,1,2].map(i=>`<span class="pip ${i<s.pair?'on':''}"></span>`).join('')}</div></div><div class="drafts">${s.offer.map(card).join('')}</div>`}
-else if(s.phase==='ready'){html+=`<div class="banner"><h2>${tr("Squads ready!")}</h2><p class="muted">${tr("Each side can activate one special power during the battle.")}</p>${speedControls()}<button class="primary" data-action="start">${tr("START BATTLE")}</button></div>`}
+else if(s.phase==='ready'){html+=`<div class="banner"><h2>${tr("Squads ready!")}</h2><p class="muted">${tr("Each side can activate one special power during the battle.")}</p>${speedControls()}<button class="primary" data-action="start" ${onlineGuest()?'disabled':''}>${tr(onlineGuest()?"Waiting for the host":"START BATTLE")}</button></div>`}
 else if(s.phase==='battle'){html+=`<div class="phase"><h2>${tr("Arena active")}</h2><div class="muted">${tr("Turn {0} / 80 · Activate a power at the right moment", s.turn)}</div></div>${speedControls()}<div class="spellgrid">${spellPanel(0)}${spellPanel(1)}</div>`}
-else{let title=s.phase==='end'?(s.score[0]===s.score[1]?tr("Match drawn"):tr("🏆 {0} {1} the match!",names(s.score[0]>s.score[1]?0:1),s.mode==="ai"&&s.score[0]>s.score[1]?"win":"wins")):s.winner===null?tr("Round drawn"):tr("{0} {1} the round!",names(s.winner),s.mode==="ai"&&s.winner===0?"win":"wins");html+=`<div class="banner"><h2>${title}</h2><p class="muted">${s.phase==='end'?`${tr("Final score: {0}", s.score.join(' – '))}`:tr("A fresh draft awaits in the next round.")}</p>${s.phase==='end'?`<div class="gem-earned">${s.gemReward?tr("💎 +{0} gems · 🪙 +{1} coins",s.gemReward,s.coinReward.toLocaleString()):tr("No gems earned this match")}</div>${s.gemReward?`<p class="pass-match-summary">${tr("+1 trophy · +1 Battle Pass step")}</p>`:""}<p class="muted">${tr("Gem balance: {0} · Coins: {1}", profile.gems, profile.coins)}${s.mode==='local'?tr(" · Shared profile"):''}</p>`:''}<button class="primary" data-action="${s.phase==='end'?'rematch':'next'}">${s.phase==='end'?'REMATCH':'NEXT ROUND'}</button>${s.phase==='end'?'<button class="btn" data-action="reveal-page" style="margin:8px">'+tr("Unit rolls")+'</button>':''}</div>`}
-screen.innerHTML=html+`<div class="log" aria-live="polite">${s.log}</div><div class="hint">${tr("Original fantasy characters · Local offline gameplay")}</div>`;queueBattleEffects()}
+else{let title=s.phase==='end'?(s.score[0]===s.score[1]?tr("Match drawn"):tr("🏆 {0} {1} the match!",names(s.score[0]>s.score[1]?0:1),s.mode==="ai"&&s.score[0]>s.score[1]?"win":"wins")):s.winner===null?tr("Round drawn"):tr("{0} {1} the round!",names(s.winner),s.mode==="ai"&&s.winner===0?"win":"wins");html+=`<div class="banner"><h2>${title}</h2><p class="muted">${s.phase==='end'?`${tr("Final score: {0}", s.score.join(' – '))}`:tr("A fresh draft awaits in the next round.")}</p>${s.phase==='end'?`<div class="gem-earned">${s.gemReward?tr("💎 +{0} gems · 🪙 +{1} coins",s.gemReward,s.coinReward.toLocaleString()):tr("No gems earned this match")}</div>${s.gemReward?`<p class="pass-match-summary">${tr("+1 trophy · +1 Battle Pass step")}</p>`:""}<p class="muted">${tr("Gem balance: {0} · Coins: {1}", profile.gems, profile.coins)}${s.mode==='local'?tr(" · Shared profile"):''}</p>`:''}<button class="primary" data-action="${s.phase==='end'?'rematch':'next'}" ${onlineGuest()?'disabled':''}>${onlineGuest()?tr("Waiting for the host"):s.phase==='end'?'REMATCH':'NEXT ROUND'}</button>${s.phase==='end'&&s.mode!=='online'?'<button class="btn" data-action="reveal-page" style="margin:8px">'+tr("Unit rolls")+'</button>':''}</div>`}
+screen.innerHTML=html+`<div class="log" aria-live="polite">${s.log}</div><div class="hint">${tr(s.mode==='online'?"Original fantasy characters · Online private room":"Original fantasy characters · Local offline gameplay")}</div>`;queueBattleEffects();publishOnlineState()}
 const reducedMotion=matchMedia('(prefers-reduced-motion: reduce)');
 const summonDialog=document.querySelector('#summonDialog');
 let summonTimer;
@@ -1314,7 +1348,302 @@ function impact(layer,point,color,duration,delay=0){
   ],{duration:duration*.72,delay,easing:'ease-out',fill:'backwards'}).onfinish=()=>ring.remove();
 }
 
-screen.addEventListener('click',e=>{let b=e.target.closest('button');if(!b||b.disabled)return;let a=b.dataset.action;if(a==='leave'){leaveMatch();return}if(a==='menu'){menu();return}if(a==='export-profile'){accountTask(exportProfile);return}if(a==='logout'){accountTask(async()=>{await switchProfile(guest,'');accountMessage=tr("Logged out. Your named profile is locked.")});return}if(b.dataset.speed){setSpeed(Number(b.dataset.speed));return}if(b.dataset.mode)begin(b.dataset.mode);if(a==='collection')collection();if(a==='reveal-page')revealPage();if(a==='deck')deckPage();if(a==='upgrades')upgrades();if(a==='missions')missionPage();if(a==='battle-pass')battlePassPage();if(b.dataset.passMission)claimPassMission(b.dataset.passMission);if(b.dataset.passReward)claimPassReward(Number(b.dataset.passReward));if(a==='events')eventPage();if(a==='event-feature')setEvent('feature');if(a==='event-auto')setEvent('auto');if(a==='event-off')setEvent('off');if(b.dataset.eventStart)startEvent(b.dataset.eventStart);if(b.dataset.eventClaim)claimEvent(b.dataset.eventClaim);if(b.dataset.roll)roll(Number(b.dataset.roll),b.dataset.lexr==='yes');if(b.dataset.deck)toggleDeck(b.dataset.deck);if(b.dataset.upgrade)upgrade(b.dataset.upgrade);if(b.dataset.claim)claim(b.dataset.claim);if(b.dataset.filter){filter=b.dataset.filter;collection()}if(b.dataset.unlock)unlock(b.dataset.unlock);if(b.dataset.pick!==undefined)pick(Number(b.dataset.pick));if(b.dataset.spell){let [a,p]=b.dataset.spell.split(':').map(Number);spell(a,p)}if(a==='start')start();if(a==='next'){s.round++;newRound()}if(a==='rematch')begin(s.mode,s.difficulty)});document.querySelector('#home').onclick=()=>leaveMatch();document.querySelector('#account').onclick=()=>leaveMatch(true);screen.addEventListener('change',event=>{
+const onlineProtocol='draft-rivals-v1';
+const roomAlphabet='ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+const roomCodePattern=/^[A-HJ-NP-Z2-9]{10}$/;
+let onlineRoom=null;
+let onlineNotice='';
+let peerLibrary;
+
+function loadPeerLibrary(){
+  if(window.Peer)return Promise.resolve(window.Peer);
+  if(!peerLibrary){
+    peerLibrary=new Promise((resolve,reject)=>{
+      const script=document.createElement('script');
+      script.src='https://cdn.jsdelivr.net/npm/peerjs@1.5.5/dist/peerjs.min.js';
+      script.integrity='sha384-x0YgkOr/3UOZP2CRDxGW9e0Q+2Qjyr3uJrm4xU32Y7ZCNAo7Cc7bjhrZMi/dwczu';
+      script.crossOrigin='anonymous';
+      const fail=()=>{
+        clearTimeout(timeout);
+        script.remove();
+        peerLibrary=null;
+        reject(new Error('PeerJS unavailable'));
+      };
+      const timeout=setTimeout(fail,12000);
+      script.onerror=fail;
+      script.onload=()=>{
+        clearTimeout(timeout);
+        if(window.Peer)resolve(window.Peer);else fail();
+      };
+      document.head.append(script);
+    });
+  }
+  return peerLibrary;
+}
+
+const onlineUnitById=new Map(roster.map(unit=>[unit.id,unit]));
+function onlineInteger(value,min,max){
+  return Number.isInteger(value)&&value>=min&&value<=max;
+}
+
+function checkedOnlineDeck(value){
+  if(!Array.isArray(value)||value.length!==5)return null;
+  const ids=new Set();
+  const deck=[];
+  for(const entry of value){
+    if(!entry||!onlineUnitById.has(entry.id)||ids.has(entry.id)||!onlineInteger(entry.lv,1,7))return null;
+    ids.add(entry.id);
+    deck.push({id:entry.id,lv:entry.lv});
+  }
+  return deck;
+}
+
+function onlinePage(){
+  const room=onlineRoom;
+  const unavailable=profile.deck.length!==5;
+  screen.innerHTML=`<section class="accountpanel online-panel">
+    <h2>${tr("Online 1v1")}</h2>
+    <p>${tr("Create a private room and share its code with a friend. Each player brings their own five-unit deck.")}</p>
+    <p class="reward">${winRewardLabel("online")}</p>
+    ${unavailable?`<p class="reward">${tr("Choose exactly five units in Deck to play.")}</p>`:''}
+    <p class="online-status muted" role="status">${tr(room?.status??onlineNotice)}</p>
+    ${room?.host&&room.code?`<div class="room-code"><span>${tr("Room code")}</span><strong>${room.code}</strong><button class="btn" data-action="copy-room">${tr("Copy code")}</button></div>`:''}
+    ${room?.ready&&room.host?`<button class="primary" data-action="start-online">${tr("Start online match")}</button>`:''}
+    ${!room?`<button class="primary" data-action="create-room" ${unavailable?'disabled':''}>${tr("Create room")}</button>
+      <form id="onlineJoin">
+        <label for="onlineRoomCode">${tr("Room code")}</label>
+        <input id="onlineRoomCode" required maxlength="12" autocomplete="off" autocapitalize="characters" spellcheck="false">
+        <button class="btn" type="submit" ${unavailable?'disabled':''}>${tr("Join room")}</button>
+      </form>`:''}
+    <button class="btn" data-action="menu">${tr(room?"Leave room":"Back to menu")}</button>
+  </section>`;
+}
+
+function enterOnline(){
+  if(s)return;
+  onlineNotice='';
+  onlinePage();
+}
+
+function closeOnline(){
+  const room=onlineRoom;
+  onlineRoom=null;
+  if(!room)return;
+  clearTimeout(room.timeout);
+  room.connection?.close();
+  room.peer?.destroy();
+  if(!room.host)battleSpeed=room.previousSpeed;
+}
+
+function stopOnline(room,message){
+  if(room!==onlineRoom)return;
+  closeOnline();
+  stop();
+  s=null;
+  onlineNotice=message;
+  onlinePage();
+}
+
+function armOnlineTimeout(room){
+  clearTimeout(room.timeout);
+  room.timeout=setTimeout(()=>stopOnline(room,'Could not connect. Check the room code or try another network.'),20000);
+}
+
+async function openOnlineRoom(host,code=''){
+  if(onlineRoom||profile.deck.length!==5)return;
+  if(!host&&!roomCodePattern.test(code)){
+    onlineNotice='Enter the 10-character room code.';
+    onlinePage();
+    return;
+  }
+  const deck=profile.deck.map(id=>({id,lv:level(onlineUnitById.get(id))}));
+  const room={host,code:'',decks:host?[deck,null]:[null,deck],ready:false,status:'Connecting…',revision:0,matchId:0,paidMatch:0,previousSpeed:battleSpeed};
+  onlineRoom=room;
+  onlinePage();
+  armOnlineTimeout(room);
+  try{
+    const Peer=await loadPeerLibrary();
+    if(onlineRoom!==room)return;
+    const id=host?Array.from(crypto.getRandomValues(new Uint8Array(10)),n=>roomAlphabet[n&31]).join(''):'';
+    const config={secure:true};
+    const peer=host?new Peer(onlineProtocol+'-'+id,config):new Peer(config);
+    room.peer=peer;
+    peer.on('open',()=>{
+      if(room!==onlineRoom)return;
+      if(host){
+        clearTimeout(room.timeout);
+        room.code=id;
+        room.status='Waiting for a friend to join…';
+        onlinePage();
+      }else{
+        const channel=peer.connect(onlineProtocol+'-'+code,{reliable:true,serialization:'json'});
+        if(channel)attachOnlineChannel(room,channel);
+      }
+    });
+    peer.on('connection',channel=>{
+      if(room!==onlineRoom||!host||room.connection){channel.close();return}
+      attachOnlineChannel(room,channel);
+      armOnlineTimeout(room);
+    });
+    peer.on('error',()=>{if(!room.ready)stopOnline(room,'Could not connect. Check the room code or try another network.')});
+    peer.on('disconnected',()=>{if(!room.ready)stopOnline(room,'Online service disconnected. Try creating or joining again.')});
+  }catch{
+    stopOnline(room,'Online service is unavailable. Try again later.');
+  }
+}
+
+function attachOnlineChannel(room,channel){
+  room.connection=channel;
+  channel.on('open',()=>{
+    if(room===onlineRoom&&!room.host)sendOnline(room,{type:'hello',deck:room.decks[1]});
+  });
+  channel.on('data',message=>{
+    if(room!==onlineRoom||!message||message.protocol!==onlineProtocol)return;
+    if(!room.ready){
+      const handshake=room.host?'hello':'welcome';
+      if(message.type!==handshake)return;
+      const deck=checkedOnlineDeck(message.deck);
+      if(!deck){stopOnline(room,'This room could not verify the other player’s deck.');return}
+      clearTimeout(room.timeout);
+      room.decks[room.host?1:0]=deck;
+      room.ready=true;
+      room.status=room.host?'Opponent connected. Start when ready.':'Opponent connected. Waiting for the host to start…';
+      if(room.host)sendOnline(room,{type:'welcome',deck:room.decks[0]});
+      if(room===onlineRoom)onlinePage();
+      return;
+    }
+    if(room.host&&message.type==='action')handleOnlineAction(room,message);
+    if(!room.host&&message.type==='state')receiveOnlineState(room,message);
+  });
+  channel.on('close',()=>stopOnline(room,'Room disconnected. You can create or join another room.'));
+  channel.on('error',()=>stopOnline(room,'Room disconnected. You can create or join another room.'));
+}
+
+function sendOnline(room,message){
+  if(room!==onlineRoom||!room.connection?.open)return;
+  try{room.connection.send({protocol:onlineProtocol,...message})}
+  catch{stopOnline(room,'Room disconnected. You can create or join another room.')}
+}
+
+async function copyRoomCode(){
+  const room=onlineRoom;
+  if(!room?.code)return;
+  try{
+    await navigator.clipboard.writeText(room.code);
+    if(room===onlineRoom)screen.querySelector('.online-status').textContent=tr('Room code copied.');
+  }catch{
+    if(room===onlineRoom)screen.querySelector('.online-status').textContent=tr('Select the room code to copy it.');
+  }
+}
+
+function onlineGuest(){
+  return s?.mode==='online'&&onlineRoom&&!onlineRoom.host;
+}
+
+function canControlSide(side){
+  if(s.mode==='ai')return side===0;
+  if(s.mode==='online')return side===(onlineGuest()?1:0);
+  return true;
+}
+
+function draftLevel(unit,side){
+  return s.mode==='online'?(onlineRoom.decks[side].find(entry=>entry.id===unit.id)?.lv??1):level(unit);
+}
+
+function sendOnlineAction(action,value){
+  if(!onlineGuest())return;
+  sendOnline(onlineRoom,{type:'action',id:s.matchId,round:s.round,revision:onlineRoom.revision,action,value});
+}
+
+function handleOnlineAction(room,message){
+  if(!s||s.mode!=='online'||message.id!==s.matchId||message.round!==s.round)return;
+  if(message.action==='pick'&&message.revision===room.revision&&s.phase==='draft'&&s.side===1&&onlineInteger(message.value,0,s.offer.length-1))pick(message.value,true);
+  if(message.action==='spell'&&onlineInteger(message.value,0,2))spell(1,message.value,true);
+}
+
+function publishOnlineState(){
+  const room=onlineRoom;
+  if(!room?.ready||!room.host||s.mode!=='online')return;
+  const {matchId,round,turn,phase,score,side,pair,within,used,winner,last,visualPowers,log}=s;
+  sendOnline(room,{
+    type:'state',id:matchId,revision:++room.revision,round,turn,phase,score,side,pair,within,used,winner,last,
+    visualPowers,log,speed:battleSpeed,offer:s.offer.map(unit=>unit.id),
+    teams:s.teams.map(team=>team.map(({id,key,lv,max,hp,power,frozen})=>({id,key,lv,max,hp,power,frozen})))
+  });
+}
+
+function checkedOnlineTeam(entries,deck){
+  if(!Array.isArray(entries)||entries.length>3)return null;
+  const keys=new Set();
+  const team=[];
+  for(const entry of entries){
+    if(!entry||!deck.some(unit=>unit.id===entry.id&&entry.lv>=unit.lv))return null;
+    const unit=onlineUnitById.get(entry.id);
+    if(!onlineInteger(entry.key,1,2147483647)||keys.has(entry.key)||!onlineInteger(entry.lv,1,7))return null;
+    const expected=stats(unit,entry.lv);
+    if(entry.max!==expected.hp||!onlineInteger(entry.hp,0,entry.max)||!onlineInteger(entry.power,1,2000)||!onlineInteger(entry.frozen,0,1))return null;
+    keys.add(entry.key);
+    team.push({...unit,key:entry.key,lv:entry.lv,max:entry.max,hp:entry.hp,power:entry.power,frozen:entry.frozen});
+  }
+  return team;
+}
+
+function decodeOnlineState(room,message){
+  const {id,revision,round,turn,phase,score,side,pair,within,used,winner,last,visualPowers,log,speed,offer,teams}=message;
+  if(!onlineInteger(id,1,2147483647)||!onlineInteger(revision,room.revision+1,2147483647))return null;
+  if(!['draft','ready','battle','result','end'].includes(phase)||!onlineInteger(round,1,3)||!onlineInteger(turn,0,80)||!onlineInteger(speed,1,3))return null;
+  if(!Array.isArray(score)||score.length!==2||!score.every(n=>onlineInteger(n,0,2))||![null,0,1].includes(winner))return null;
+  if(id<room.matchId||id>room.matchId+1)return null;
+  if(id>room.matchId&&(phase!=='draft'||round!==1||score[0]!==0||score[1]!==0))return null;
+  if(phase==='end'&&(score[0]+score[1]>round||(round<3&&Math.max(...score)<2)))return null;
+  if(!onlineInteger(side,0,1)||!onlineInteger(pair,0,3)||!onlineInteger(within,0,1)||!Array.isArray(used)||used.length!==2||!used.every(v=>typeof v==='boolean'))return null;
+  if(!Array.isArray(offer)||offer.length>3||!offer.every(id=>room.decks[side].some(unit=>unit.id===id))||!Array.isArray(teams)||teams.length!==2)return null;
+  const checkedTeams=teams.map((team,index)=>checkedOnlineTeam(team,room.decks[index]));
+  if(checkedTeams.includes(null))return null;
+  const keys=new Set(checkedTeams.flat().map(unit=>unit.key));
+  if(!Array.isArray(last)||last.length>2||!last.every(pair=>Array.isArray(pair)&&pair.length===2&&pair.every(key=>keys.has(key))))return null;
+  if(!Array.isArray(visualPowers)||visualPowers.length>2||!visualPowers.every(effect=>Array.isArray(effect)&&effect.length===2&&onlineInteger(effect[0],0,1)&&onlineInteger(effect[1],0,2)))return null;
+  return {
+    mode:'online',matchId:id,round,turn,phase,score,side,pair,within,used,winner,last,
+    offer:offer.map(id=>onlineUnitById.get(id)),teams:checkedTeams,
+    log:typeof log==='string'?safeText(log.slice(0,240)):'',
+    visualPowers:visualPowers.filter(([side])=>s?.matchId!==id||s.round!==round||!s.used[side]),
+    visualTurn:s?.matchId===id&&s.round===round?s.visualTurn:0,
+    visualIntro:phase==='battle'&&turn===0&&s?.phase==='ready',
+    gemReward:0,coinReward:0
+  };
+}
+
+function receiveOnlineState(room,message){
+  const state=decodeOnlineState(room,message);
+  if(!state)return;
+  room.revision=message.revision;
+  room.matchId=state.matchId;
+  s=state;
+  battleSpeed=message.speed;
+  if(s.phase==='end'){
+    const won=s.score[1]>s.score[0];
+    if(won){
+      const reward=matchReward('online');
+      s.gemReward=reward.gems;
+      s.coinReward=reward.coins;
+    }
+    if(s.matchId>room.paidMatch){
+      room.paidMatch=s.matchId;
+      profile.matches++;
+      if(won){
+        profile.onlineWins++;
+        profile.gems+=s.gemReward;
+        profile.coins+=s.coinReward;
+      }
+      save();
+    }
+  }
+  render();
+}
+
+screen.addEventListener('submit',event=>{if(event.target.id==='onlineJoin'){event.preventDefault();openOnlineRoom(false,screen.querySelector('#onlineRoomCode').value.trim().toUpperCase())}});
+screen.addEventListener('click',e=>{let b=e.target.closest('button');if(!b||b.disabled)return;let a=b.dataset.action;if(a==='leave'){leaveMatch();return}if(a==='menu'){leaveMatch();return}if(a==='online'){enterOnline();return}if(a==='create-room'){openOnlineRoom(true);return}if(a==='copy-room'){copyRoomCode();return}if(a==='start-online'){begin('online');return}if(a==='export-profile'){accountTask(exportProfile);return}if(a==='logout'){accountTask(async()=>{await switchProfile(guest,'');accountMessage=tr("Logged out. Your named profile is locked.")});return}if(b.dataset.speed){setSpeed(Number(b.dataset.speed));return}if(b.dataset.mode)begin(b.dataset.mode);if(a==='collection')collection();if(a==='reveal-page')revealPage();if(a==='deck')deckPage();if(a==='upgrades')upgrades();if(a==='missions')missionPage();if(a==='battle-pass')battlePassPage();if(b.dataset.passMission)claimPassMission(b.dataset.passMission);if(b.dataset.passReward)claimPassReward(Number(b.dataset.passReward));if(a==='events')eventPage();if(a==='event-feature')setEvent('feature');if(a==='event-auto')setEvent('auto');if(a==='event-off')setEvent('off');if(b.dataset.eventStart)startEvent(b.dataset.eventStart);if(b.dataset.eventClaim)claimEvent(b.dataset.eventClaim);if(b.dataset.roll)roll(Number(b.dataset.roll),b.dataset.lexr==='yes');if(b.dataset.deck)toggleDeck(b.dataset.deck);if(b.dataset.upgrade)upgrade(b.dataset.upgrade);if(b.dataset.claim)claim(b.dataset.claim);if(b.dataset.filter){filter=b.dataset.filter;collection()}if(b.dataset.unlock)unlock(b.dataset.unlock);if(b.dataset.pick!==undefined){const i=Number(b.dataset.pick);if(onlineGuest())sendOnlineAction('pick',i);else pick(i)}if(b.dataset.spell){let [a,p]=b.dataset.spell.split(':').map(Number);if(onlineGuest())sendOnlineAction('spell',p);else spell(a,p)}if(a==='start')start();if(a==='next'&&!onlineGuest()){s.round++;newRound()}if(a==='rematch'&&!onlineGuest())begin(s.mode,s.difficulty)});document.querySelector('#home').onclick=()=>leaveMatch();document.querySelector('#account').onclick=()=>leaveMatch(true);screen.addEventListener('change',event=>{
   if(event.target.id==='aiDifficulty'){
     selectedDifficulty=event.target.value;
     screen.querySelector('#aiWinReward').textContent=winRewardLabel('ai',selectedDifficulty);
