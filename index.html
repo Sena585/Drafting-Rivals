@@ -353,6 +353,20 @@ header{display:flex;align-items:center;justify-content:space-between;gap:12px;mi
 .hero-actions{align-items:end}
 .ai-difficulty{display:grid;gap:3px;color:#e1efe1;font-weight:750;font-size:11px}
 .ai-difficulty select{min-height:44px;padding:8px 9px;color:var(--text);background:#192c28f0;border:1px solid #78998a;border-radius:9px;font-weight:750;font-size:12px}
+@media(min-width:851px){.home-nav{grid-template-columns:repeat(7,minmax(0,1fr))}}
+.pass-hero{display:grid;grid-template-columns:1fr auto;gap:17px;align-items:start;padding:clamp(15px,3vw,28px);border:1px solid #667454;border-radius:var(--radius);background:radial-gradient(ellipse at 86% 0%,#57503480,transparent 67%),linear-gradient(125deg,#20362d,#182326)}
+.pass-hero h2{margin-bottom:4px}
+.pass-hero p{max-width:44ch}
+.pass-tally{display:grid;text-align:right;color:var(--gold);font-size:12px;font-weight:700}
+.pass-tally strong{font-size:clamp(23px,5vw,38px);line-height:1.12}
+.pass-progress{grid-column:1/-1}
+.pass-progress .progressline{margin-bottom:0}
+.pass-status{min-height:1.5em;margin:8px 0}
+.pass-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,140px),1fr));gap:9px;margin-bottom:18px}
+.pass-card.mission{margin:0;min-width:0;padding:12px}
+.pass-card.pass-ready{border-color:#b5cb8e;background:linear-gradient(145deg,#2f4034,#192a24)}
+.pass-card .reward{margin:8px 0}
+.pass-match-summary{color:var(--gold);font-weight:700}
 </style></head><body><main id="app"><header><div class="brand"><span class="brand-mark" aria-hidden="true">✦</span><div><div class="logo">DRAFT RIVALS</div><div class="eyebrow"><span id="headerSubtitle">DAILY LEGENDS</span> · V9.2</div></div></div><div class="header-actions"><div class="gem-wallet" aria-label="Gem balance">💎 <span id="gemBalance">0</span></div><div class="gem-wallet coins">🪙 <span id="coinBalance">0</span></div><button class="btn" id="account">Profile</button><button class="btn" id="home">Main menu</button></div></header><div id="screen"></div></main>
 <dialog id="summonDialog" class="roll-dialog" aria-labelledby="summonTitle">
   <div class="roll-stage">
@@ -371,6 +385,28 @@ header{display:flex;align-items:center;justify-content:space-between;gap:12px;mi
 // Keep the interface preference separate from player profiles and saves.
 const languageKey='draft-rivals-language-v1';
 const japanese={
+  "Battle Pass": "バトルパス",
+  "Battle Pass progress": "バトルパスの進行状況",
+  "Battle Pass missions": "バトルパスミッション",
+  "Each match win earns a trophy and advances the pass by one step. Claim mission bonuses to move faster.": "試合に勝つたびにトロフィーを1個獲得し、バトルパスが1段階進みます。ミッション報酬でも進められます。",
+  "Lifetime trophies": "累計トロフィー",
+  "Battle Pass · Step {0}": "バトルパス・段階{0}",
+  "Step {0}": "段階{0}",
+  "Step {0} of {1}": "段階{0} / {1}",
+  "Pass complete · Step {0}": "パス完了・段階{0}",
+  "Milestone rewards": "段階報酬",
+  "💎 {0} gems": "💎 ジェム{0}個",
+  "🪙 {0} coins": "🪙 コイン{0}枚",
+  "Claimed": "受取済み",
+  "Claim bonus": "ボーナスを受け取る",
+  "Complete 5 matches": "試合を5回完了する",
+  "Win 3 matches against AI": "AIとの試合に3回勝利する",
+  "Win 2 local 1v1 matches": "ローカル1対1で2回勝利する",
+  "Make 3 permanent unit upgrades": "ユニットを3回永続強化する",
+  "+{0} bonus steps": "ボーナスで{0}段階",
+  "Added {0} Battle Pass steps.": "バトルパスが{0}段階進みました。",
+  "Reward claimed · {0}": "報酬を受け取りました・{0}",
+  "+1 trophy · +1 Battle Pass step": "トロフィー +1・バトルパス +1段階",
   "AI difficulty": "AIの難易度",
   "Easy": "かんたん",
   "Medium": "ふつう",
@@ -673,7 +709,50 @@ let storageOK=true, accountMessage='';
 function readStore(k){try{return localStorage.getItem(k)}catch(e){storageOK=false;return null}}
 function writeStore(k,v){try{localStorage.setItem(k,v);return true}catch(e){storageOK=false;return false}}
 function parse(v){try{return JSON.parse(v)}catch(e){return null}}
-function fresh(){return {owned:[...starter],matches:0,wins:0,localWins:0,gems:50,coins:0,levels:{},deck:starter.slice(0,5),missionClaims:{},upgradeCount:0,choices:0,eventProgress:{},limitedReveals:{},version:9}}
+const passMissions=[
+  {stat:'matches',label:'Complete 5 matches',target:5,bonus:2},
+  {stat:'wins',label:'Win 3 matches against AI',target:3,bonus:2},
+  {stat:'localWins',label:'Win 2 local 1v1 matches',target:2,bonus:2},
+  {stat:'upgradeCount',label:'Make 3 permanent unit upgrades',target:3,bonus:3}
+];
+const passMilestones=[
+  {step:1,gems:5,coins:0},
+  {step:3,gems:0,coins:300},
+  {step:5,gems:10,coins:0},
+  {step:8,gems:0,coins:500},
+  {step:12,gems:15,coins:0},
+  {step:16,gems:0,coins:750},
+  {step:20,gems:20,coins:1000}
+];
+
+function cleanBattlePass(saved,stats){
+  const start=Object.fromEntries(passMissions.map(({stat})=>{
+    const old=saved?.start?.[stat];
+    return [stat,Number.isSafeInteger(old)&&old>=0?Math.min(old,stats[stat]):stats[stat]];
+  }));
+  const missions=Array.isArray(saved?.missions)?saved.missions:[];
+  const rewards=Array.isArray(saved?.rewards)?saved.rewards:[];
+  return {
+    start,
+    missions:passMissions.filter(({stat})=>missions.includes(stat)).map(({stat})=>stat),
+    rewards:passMilestones.filter(({step})=>rewards.includes(step)).map(({step})=>step)
+  };
+}
+
+function trophyCount(player){
+  return player.wins+player.localWins;
+}
+
+function battlePassSteps(player){
+  const {start,missions}=player.battlePass;
+  const bonus=passMissions.reduce((sum,mission)=>sum+(missions.includes(mission.stat)?mission.bonus:0),0);
+  return trophyCount(player)-trophyCount(start)+bonus;
+}
+function fresh(){
+  const profile={owned:[...starter],matches:0,wins:0,localWins:0,gems:50,coins:0,levels:{},deck:starter.slice(0,5),missionClaims:{},upgradeCount:0,choices:0,eventProgress:{},limitedReveals:{},version:9};
+  profile.battlePass=cleanBattlePass(null,profile);
+  return profile;
+}
 function cleanProfile(saved){let out=fresh();if(!saved||!Array.isArray(saved.owned))return out;
  out={...out,...saved,owned:[...new Set([...starter,...saved.owned.filter(id=>roster.some(t=>t.id===id))])]};
  if(!Number.isFinite(Number(saved.version))||Number(saved.version)<5)out.gems=(Number(saved.gems)||0)+50+5*(Number(saved.reveals)||0);
@@ -683,6 +762,7 @@ function cleanProfile(saved){let out=fresh();if(!saved||!Array.isArray(saved.own
  let oldLevels=out.levels&&typeof out.levels==='object'?out.levels:{};out.levels={};for(const id of out.owned)out.levels[id]=Math.max(1,Math.min(MAX_LEVEL,Math.floor(Number(oldLevels[id])||1)));
  let oldClaims=out.missionClaims&&typeof out.missionClaims==='object'?out.missionClaims:{};out.missionClaims={};for(const [k,v] of Object.entries(oldClaims))if(/^[a-zA-Z0-9_-]{1,40}$/.test(k)&&Number.isSafeInteger(v)&&v>=0&&k!=='__proto__')out.missionClaims[k]=v;
  out.deck=[...new Set((Array.isArray(out.deck)?out.deck:starter).filter(id=>out.owned.includes(id)))].slice(0,5);
+ out.battlePass=cleanBattlePass(saved.battlePass,out);
  return out;
 }
 function validName(n){return typeof n==='string'&&/^[a-zA-Z0-9 _-]{1,24}$/.test(n)&&n.trim()===n&&!['__proto__','constructor','prototype'].includes(n.toLowerCase())}
@@ -728,6 +808,7 @@ function collectionBar(home=false){
   return `<div class="collectionbar">
     <div><b>${tr("{0}/{1} units",profile.owned.length,roster.length)}</b><div class="muted">${tr("{0} matches · {1} solo wins · {2} local wins",profile.matches,profile.wins,profile.localWins)}</div></div>
     <div><b>${tr("{0}/5 deck slots",profile.deck.length)}</b><div class="muted">${tr("{0} permanent upgrades",profile.upgradeCount)}</div></div>
+    <div><b>🏆 ${trophyCount(profile).toLocaleString()} · ${tr("Lifetime trophies")}</b><div class="muted">${tr("Battle Pass · Step {0}",battlePassSteps(profile))}</div></div>
   </div>${home?'':`<nav class="navtabs" aria-label="${tr("Game sections")}">${homeLinks.map(([action,label])=>`<button class="btn" data-action="${action}">${tr(label)}</button>`).join('')}</nav>`}`;
 }
 const aiDifficulties={
@@ -752,6 +833,7 @@ const homeLinks=[
   ['deck','Deck','▤'],
   ['upgrades','Upgrades','↑'],
   ['missions','Missions','✓'],
+  ['battle-pass','Battle Pass','◇'],
   ['events','LEXR Lineup','✷']
 ];
 
@@ -814,6 +896,86 @@ const missions=[{id:'matches',title:'Arena Explorer',desc:'Complete matches in e
 function missionState(m){let tier=Math.max(0,Math.floor(Number(profile.missionClaims[m.id])||0)),target=(tier+1)*m.step;return {tier,target,count:m.count(),ready:m.count()>=target}}
 function missionPage(){stop();s=null;screen.innerHTML=`${collectionBar()}<h2>${tr("Missions")}</h2><p class="muted">${tr("Complete milestones and claim rewards. New milestones unlock after each claim; no timers or streaks.")}</p>${missions.map(m=>{let v=missionState(m);return `<section class="mission"><h3>${tr("{0} · Tier {1}", tr(m.title), v.tier+1)}</h3><div>${tr(m.desc)}</div><div class="progressline"><span style="width:${Math.min(100,v.count/v.target*100)}%"></span></div><div class="muted">${Math.min(v.count,v.target)} / ${v.target}</div><p class="reward">💎 ${m.g} · 🪙 ${m.c}${m.choice?tr(" · 1 choice unlock"):''}</p><button class="btn" data-claim="${m.id}" ${v.ready?'':'disabled'}>${v.ready?'Claim reward':'In progress'}</button></section>`}).join('')}`}
 function claim(id){if(s)return;let m=missions.find(m=>m.id===id);if(!m)return;let v=missionState(m);if(!v.ready)return;profile.missionClaims[id]=v.tier+1;profile.gems+=m.g;profile.coins+=m.c;profile.choices+=m.choice||0;save();missionPage()}
+
+function passRewardText({gems,coins}){
+  return [gems?tr("💎 {0} gems",gems.toLocaleString()):'',coins?tr("🪙 {0} coins",coins.toLocaleString()):''].filter(Boolean).join(' · ');
+}
+
+function passProgress(label,value,max){
+  return `<div class="progressline" role="progressbar" aria-label="${tr(label)}" aria-valuemin="0" aria-valuenow="${Math.min(value,max)}" aria-valuemax="${max}"><span style="width:${Math.min(value/max,1)*100}%"></span></div>`;
+}
+
+function battlePassPage(message=''){
+  stop();
+  s=null;
+  const step=battlePassSteps(profile);
+  const target=passMilestones.at(-1).step;
+  screen.innerHTML=`${collectionBar()}
+    <section class="pass-hero">
+      <div>
+        <h2>${tr("Battle Pass")}</h2>
+        <p>${tr("Each match win earns a trophy and advances the pass by one step. Claim mission bonuses to move faster.")}</p>
+      </div>
+      <div class="pass-tally"><strong>${trophyCount(profile).toLocaleString()}</strong><span>${tr("Lifetime trophies")}</span></div>
+      <div class="pass-progress">
+        <b>${step>=target?tr("Pass complete · Step {0}",step):tr("Step {0} of {1}",step,target)}</b>
+        ${passProgress("Battle Pass progress",step,target)}
+      </div>
+    </section>
+    <p class="pass-status reward" role="status">${message}</p>
+    <section aria-labelledby="passRewardsTitle">
+      <h2 id="passRewardsTitle">${tr("Milestone rewards")}</h2>
+      <div class="pass-grid">
+        ${passMilestones.map(reward=>{
+          const claimed=profile.battlePass.rewards.includes(reward.step);
+          const ready=step>=reward.step&&!claimed;
+          return `<article class="mission pass-card${ready?' pass-ready':''}">
+            <h3>${tr("Step {0}",reward.step)}</h3>
+            <p class="reward">${passRewardText(reward)}</p>
+            <button class="btn" data-pass-reward="${reward.step}" ${ready?'':'disabled'}>${tr(claimed?"Claimed":ready?"Claim reward":"Locked")}</button>
+          </article>`;
+        }).join('')}
+      </div>
+    </section>
+    <section aria-labelledby="passMissionsTitle">
+      <h2 id="passMissionsTitle">${tr("Battle Pass missions")}</h2>
+      <div class="pass-grid">
+        ${passMissions.map(mission=>{
+          const {stat,label,target,bonus}=mission;
+          const count=profile[stat]-profile.battlePass.start[stat];
+          const claimed=profile.battlePass.missions.includes(stat);
+          const ready=count>=target&&!claimed;
+          return `<article class="mission pass-card${ready?' pass-ready':''}">
+            <h3>${tr(label)}</h3>
+            ${passProgress(label,count,target)}
+            <div class="muted">${Math.min(count,target)} / ${target}</div>
+            <p class="reward">${tr("+{0} bonus steps",bonus)}</p>
+            <button class="btn" data-pass-mission="${stat}" ${ready?'':'disabled'}>${tr(claimed?"Claimed":ready?"Claim bonus":"In progress")}</button>
+          </article>`;
+        }).join('')}
+      </div>
+    </section>`;
+}
+
+function claimPassMission(stat){
+  const mission=passMissions.find(entry=>entry.stat===stat);
+  const pass=profile.battlePass;
+  if(s||!mission||pass.missions.includes(stat)||profile[stat]-pass.start[stat]<mission.target)return;
+  pass.missions.push(stat);
+  save();
+  battlePassPage(tr("Added {0} Battle Pass steps.",mission.bonus));
+}
+
+function claimPassReward(step){
+  const reward=passMilestones.find(entry=>entry.step===step);
+  const pass=profile.battlePass;
+  if(s||!reward||pass.rewards.includes(step)||battlePassSteps(profile)<step)return;
+  pass.rewards.push(step);
+  profile.gems+=reward.gems;
+  profile.coins+=reward.coins;
+  save();
+  battlePassPage(tr("Reward claimed · {0}",passRewardText(reward)));
+}
 
 const eventKey='draft-rivals-events-v1';
 const limitedUnits=roster.filter(t=>t.rarity==='LEXR');
@@ -957,7 +1119,7 @@ function render(){let html=`<div class="leavebar"><span class="muted">${s.phase=
 if(s.phase==='draft'){html+=`<div class="phase"><h2 class="${s.side?'red':'blue'}">${s.mode==='ai'&&s.side===1?tr("Rival AI is choosing…"):names(s.side)+tr(" — choose a unit")}</h2><div class="muted">${tr("Draft {0} of 3 · {1} · Duplicate picks temporarily upgrade your units", s.pair+1, tr(s.within?"Second pick":"First pick"))}</div><div class="pips">${[0,1,2].map(i=>`<span class="pip ${i<s.pair?'on':''}"></span>`).join('')}</div></div><div class="drafts">${s.offer.map(card).join('')}</div>`}
 else if(s.phase==='ready'){html+=`<div class="banner"><h2>${tr("Squads ready!")}</h2><p class="muted">${tr("Each side can activate one special power during the battle.")}</p>${speedControls()}<button class="primary" data-action="start">${tr("START BATTLE")}</button></div>`}
 else if(s.phase==='battle'){html+=`<div class="phase"><h2>${tr("Arena active")}</h2><div class="muted">${tr("Turn {0} / 80 · Activate a power at the right moment", s.turn)}</div></div>${speedControls()}<div class="spellgrid">${spellPanel(0)}${spellPanel(1)}</div>`}
-else{let title=s.phase==='end'?(s.score[0]===s.score[1]?tr("Match drawn"):tr("🏆 {0} {1} the match!",names(s.score[0]>s.score[1]?0:1),s.mode==="ai"&&s.score[0]>s.score[1]?"win":"wins")):s.winner===null?tr("Round drawn"):tr("{0} {1} the round!",names(s.winner),s.mode==="ai"&&s.winner===0?"win":"wins");html+=`<div class="banner"><h2>${title}</h2><p class="muted">${s.phase==='end'?`${tr("Final score: {0}", s.score.join(' – '))}`:tr("A fresh draft awaits in the next round.")}</p>${s.phase==='end'?`<div class="gem-earned">${s.gemReward?tr("💎 +{0} gems · 🪙 +{1} coins",s.gemReward,s.coinReward.toLocaleString()):tr("No gems earned this match")}</div><p class="muted">${tr("Gem balance: {0} · Coins: {1}", profile.gems, profile.coins)}${s.mode==='local'?tr(" · Shared profile"):''}</p>`:''}<button class="primary" data-action="${s.phase==='end'?'rematch':'next'}">${s.phase==='end'?'REMATCH':'NEXT ROUND'}</button>${s.phase==='end'?'<button class="btn" data-action="reveal-page" style="margin:8px">'+tr("Unit rolls")+'</button>':''}</div>`}
+else{let title=s.phase==='end'?(s.score[0]===s.score[1]?tr("Match drawn"):tr("🏆 {0} {1} the match!",names(s.score[0]>s.score[1]?0:1),s.mode==="ai"&&s.score[0]>s.score[1]?"win":"wins")):s.winner===null?tr("Round drawn"):tr("{0} {1} the round!",names(s.winner),s.mode==="ai"&&s.winner===0?"win":"wins");html+=`<div class="banner"><h2>${title}</h2><p class="muted">${s.phase==='end'?`${tr("Final score: {0}", s.score.join(' – '))}`:tr("A fresh draft awaits in the next round.")}</p>${s.phase==='end'?`<div class="gem-earned">${s.gemReward?tr("💎 +{0} gems · 🪙 +{1} coins",s.gemReward,s.coinReward.toLocaleString()):tr("No gems earned this match")}</div>${s.gemReward?`<p class="pass-match-summary">${tr("+1 trophy · +1 Battle Pass step")}</p>`:""}<p class="muted">${tr("Gem balance: {0} · Coins: {1}", profile.gems, profile.coins)}${s.mode==='local'?tr(" · Shared profile"):''}</p>`:''}<button class="primary" data-action="${s.phase==='end'?'rematch':'next'}">${s.phase==='end'?'REMATCH':'NEXT ROUND'}</button>${s.phase==='end'?'<button class="btn" data-action="reveal-page" style="margin:8px">'+tr("Unit rolls")+'</button>':''}</div>`}
 screen.innerHTML=html+`<div class="log" aria-live="polite">${s.log}</div><div class="hint">${tr("Original fantasy characters · Local offline gameplay")}</div>`;queueBattleEffects()}
 const reducedMotion=matchMedia('(prefers-reduced-motion: reduce)');
 const summonDialog=document.querySelector('#summonDialog');
@@ -1152,7 +1314,7 @@ function impact(layer,point,color,duration,delay=0){
   ],{duration:duration*.72,delay,easing:'ease-out',fill:'backwards'}).onfinish=()=>ring.remove();
 }
 
-screen.addEventListener('click',e=>{let b=e.target.closest('button');if(!b||b.disabled)return;let a=b.dataset.action;if(a==='leave'){leaveMatch();return}if(a==='menu'){menu();return}if(a==='export-profile'){accountTask(exportProfile);return}if(a==='logout'){accountTask(async()=>{await switchProfile(guest,'');accountMessage=tr("Logged out. Your named profile is locked.")});return}if(b.dataset.speed){setSpeed(Number(b.dataset.speed));return}if(b.dataset.mode)begin(b.dataset.mode);if(a==='collection')collection();if(a==='reveal-page')revealPage();if(a==='deck')deckPage();if(a==='upgrades')upgrades();if(a==='missions')missionPage();if(a==='events')eventPage();if(a==='event-feature')setEvent('feature');if(a==='event-auto')setEvent('auto');if(a==='event-off')setEvent('off');if(b.dataset.eventStart)startEvent(b.dataset.eventStart);if(b.dataset.eventClaim)claimEvent(b.dataset.eventClaim);if(b.dataset.roll)roll(Number(b.dataset.roll),b.dataset.lexr==='yes');if(b.dataset.deck)toggleDeck(b.dataset.deck);if(b.dataset.upgrade)upgrade(b.dataset.upgrade);if(b.dataset.claim)claim(b.dataset.claim);if(b.dataset.filter){filter=b.dataset.filter;collection()}if(b.dataset.unlock)unlock(b.dataset.unlock);if(b.dataset.pick!==undefined)pick(Number(b.dataset.pick));if(b.dataset.spell){let [a,p]=b.dataset.spell.split(':').map(Number);spell(a,p)}if(a==='start')start();if(a==='next'){s.round++;newRound()}if(a==='rematch')begin(s.mode,s.difficulty)});document.querySelector('#home').onclick=()=>leaveMatch();document.querySelector('#account').onclick=()=>leaveMatch(true);screen.addEventListener('change',event=>{
+screen.addEventListener('click',e=>{let b=e.target.closest('button');if(!b||b.disabled)return;let a=b.dataset.action;if(a==='leave'){leaveMatch();return}if(a==='menu'){menu();return}if(a==='export-profile'){accountTask(exportProfile);return}if(a==='logout'){accountTask(async()=>{await switchProfile(guest,'');accountMessage=tr("Logged out. Your named profile is locked.")});return}if(b.dataset.speed){setSpeed(Number(b.dataset.speed));return}if(b.dataset.mode)begin(b.dataset.mode);if(a==='collection')collection();if(a==='reveal-page')revealPage();if(a==='deck')deckPage();if(a==='upgrades')upgrades();if(a==='missions')missionPage();if(a==='battle-pass')battlePassPage();if(b.dataset.passMission)claimPassMission(b.dataset.passMission);if(b.dataset.passReward)claimPassReward(Number(b.dataset.passReward));if(a==='events')eventPage();if(a==='event-feature')setEvent('feature');if(a==='event-auto')setEvent('auto');if(a==='event-off')setEvent('off');if(b.dataset.eventStart)startEvent(b.dataset.eventStart);if(b.dataset.eventClaim)claimEvent(b.dataset.eventClaim);if(b.dataset.roll)roll(Number(b.dataset.roll),b.dataset.lexr==='yes');if(b.dataset.deck)toggleDeck(b.dataset.deck);if(b.dataset.upgrade)upgrade(b.dataset.upgrade);if(b.dataset.claim)claim(b.dataset.claim);if(b.dataset.filter){filter=b.dataset.filter;collection()}if(b.dataset.unlock)unlock(b.dataset.unlock);if(b.dataset.pick!==undefined)pick(Number(b.dataset.pick));if(b.dataset.spell){let [a,p]=b.dataset.spell.split(':').map(Number);spell(a,p)}if(a==='start')start();if(a==='next'){s.round++;newRound()}if(a==='rematch')begin(s.mode,s.difficulty)});document.querySelector('#home').onclick=()=>leaveMatch();document.querySelector('#account').onclick=()=>leaveMatch(true);screen.addEventListener('change',event=>{
   if(event.target.id==='aiDifficulty'){
     selectedDifficulty=event.target.value;
     screen.querySelector('#aiWinReward').textContent=winRewardLabel('ai',selectedDifficulty);
