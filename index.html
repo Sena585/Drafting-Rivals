@@ -678,7 +678,7 @@ const japanese={
   "Same normal roll system, double gem cost. 1% chance of the featured LEXR unit. The featured unit changes every 30 minutes.": "通常ガチャと同じ仕組みで、必要なジェムは2倍です。ピックアップのLEXRは1%で出現し、30分ごとに切り替わります。",
   "Collection results": "ガチャ結果",
   "LEXR rolls paused.": "LEXRガチャは休止中です。",
-  "Each roll uses the displayed fixed rarity rates. Guaranteed LEXR unlock challenges remain available in LEXR Lineup, without a deadline.": "各ガチャには表示された固定のレア度別確率が適用されます。LEXRラインナップでは、期限なしの確定入手チャレンジに挑戦できます。",
+  "Each roll uses the displayed fixed rarity rates.": "各ガチャには表示された固定のレア度別確率が適用されます。",
   "New unit": "新しいユニット",
   "Complete milestones and claim rewards. New milestones unlock after each claim; no timers or streaks.": "目標を達成して報酬を受け取ろう。受け取るたびに次の目標が解放されます。期限や連続達成の条件はありません。",
   "Claim reward": "報酬を受け取る",
@@ -699,10 +699,6 @@ const japanese={
   "Seven units rotate every 30 minutes. LEXR rolls are now on the main Unit Rolls page, with double gem cost and a 1% featured-unit chance.": "7体が30分ごとに交代します。ユニットガチャ画面で、通常の2倍のジェムを使って1%の確率でピックアップを入手できます。",
   "Open Unit Rolls": "ユニットガチャを開く",
   "All seven legends": "全7体のレジェンド",
-  "Guaranteed three-match challenges are available for every unit with no deadline, even when it is not featured.": "ピックアップ対象外でも、全ユニットに期限なしの3試合チャレンジで確定入手できます。",
-  "Collected": "入手済み",
-  "Claim unit": "ユニットを受け取る",
-  "Guaranteed challenge": "確定入手チャレンジ",
   "Local event manager": "ローカルイベント設定",
   "Controls this browser only. Automatic rotation changes on each half-hour.": "このブラウザーにのみ反映されます。自動切り替えは毎時00分と30分に行われます。",
   "Feature one unit now": "ピックアップするユニット",
@@ -799,7 +795,6 @@ const japanese={
   "{0} rolls": "{0}回引く",
   "{0} roll": "{0}回引く",
   "{0} · Tier {1}": "{0}・段階{1}",
-  "Complete 3 matches · {0}/3": "3試合を完了 · {0}/3",
   "ROUND {0}": "ラウンド {0}",
   "BEST OF 3": "2本先取",
   "Draft {0} of 3 · {1} · Duplicate picks temporarily upgrade your units": "ドラフト {0}/3・{1}・同じユニットを選ぶと一時的に強化されます",
@@ -1210,7 +1205,7 @@ function upgrades(){stop();s=null;screen.innerHTML=`${collectionBar()}<h2>${tr("
 function upgrade(id){if(s||!profile.owned.includes(id))return;let lv=profile.levels[id]||1;if(lv>=7||profile.coins<costs[lv])return;profile.coins-=costs[lv];profile.levels[id]=lv+1;profile.upgradeCount++;save();upgrades()}
 function rollRates(includeLexr){return Object.entries(rarityInfo).filter(([r])=>includeLexr||r!=='LEXR').map(([r,v])=>`<div class="rate" style="--rarity:${v.color}"><strong>${r}</strong><small>${tr(v.name)}</small><b>${r==='LEXR'?1:includeLexr?Number((v.rate*.99).toFixed(3)):v.rate}%</b></div>`).join('')}
 function rollButtons(includeLexr){let prices=includeLexr?lexrRollCosts:rollCosts;return [1,10,20].map(n=>`<button class="btn" data-roll="${n}" data-lexr="${includeLexr?'yes':'no'}" ${profile.gems<prices[n]?'disabled':''}>${tr(n===1?"{0} roll":"{0} rolls", n)} · 💎 ${prices[n]}</button>`).join('')}
-function revealPage(animateResults=false){stop();s=null;screen.innerHTML=`${collectionBar()}<section class="menu"><div class="eyebrow">${tr("COLLECTION · EARNED GEMS ONLY")}</div><h1>${tr("UNIT ROLLS")}</h1><div class="rollnote">${tr("All gems are earned in-game. No purchases, cash value, or wagering. LEXR, EXR and SSR duplicates upgrade a unit by one permanent level; R and SR duplicates award coins. Max-level duplicates award coins.")}</div><h2>${tr("Standard banner")}</h2><div class="rates">${rollRates(false)}</div><div class="sectionactions">${rollButtons(false)}</div><div class="mission" style="margin-top:20px"><h2 style="color:#ffb45e">${tr("LEXR banner")}</h2><p>${tr("Same normal roll system, double gem cost. 1% chance of the featured LEXR unit. The featured unit changes every 30 minutes.")}</p><div id="lexrFeatured">${featuredMarkup()}</div><div class="rates" style="grid-template-columns:repeat(auto-fit,minmax(100px,1fr))">${rollRates(true)}</div><div class="sectionactions"><span id="lexrButtons" style="display:contents">${featuredEvent()?rollButtons(true):'<span class="muted">'+tr("LEXR rolls paused.")+'</span>'}</span></div></div>${lastReveal.length?`<h3 id="summonResults" tabindex="-1">${tr("Collection results")}</h3><div class="rollresults ${animateResults?'roll-results-new':''}">${lastReveal.map(({t,msg,args},index)=>`<div class="collect" style="${rarityStyle(t)};--reveal-order:${index}"><div class="rarity">${t.rarity}</div><div class="face">${unitArt(t)}</div><h3>${t.name}</h3><div class="muted">${tr(msg,...args)}</div></div>`).join('')}</div>`:''}<p class="hint">${tr("Each roll uses the displayed fixed rarity rates. Guaranteed LEXR unlock challenges remain available in LEXR Lineup, without a deadline.")}</p></section>`}
+function revealPage(animateResults=false){stop();s=null;screen.innerHTML=`${collectionBar()}<section class="menu"><div class="eyebrow">${tr("COLLECTION · EARNED GEMS ONLY")}</div><h1>${tr("UNIT ROLLS")}</h1><div class="rollnote">${tr("All gems are earned in-game. No purchases, cash value, or wagering. LEXR, EXR and SSR duplicates upgrade a unit by one permanent level; R and SR duplicates award coins. Max-level duplicates award coins.")}</div><h2>${tr("Standard banner")}</h2><div class="rates">${rollRates(false)}</div><div class="sectionactions">${rollButtons(false)}</div><div class="mission" style="margin-top:20px"><h2 style="color:#ffb45e">${tr("LEXR banner")}</h2><p>${tr("Same normal roll system, double gem cost. 1% chance of the featured LEXR unit. The featured unit changes every 30 minutes.")}</p><div id="lexrFeatured">${featuredMarkup()}</div><div class="rates" style="grid-template-columns:repeat(auto-fit,minmax(100px,1fr))">${rollRates(true)}</div><div class="sectionactions"><span id="lexrButtons" style="display:contents">${featuredEvent()?rollButtons(true):'<span class="muted">'+tr("LEXR rolls paused.")+'</span>'}</span></div></div>${lastReveal.length?`<h3 id="summonResults" tabindex="-1">${tr("Collection results")}</h3><div class="rollresults ${animateResults?'roll-results-new':''}">${lastReveal.map(({t,msg,args},index)=>`<div class="collect" style="${rarityStyle(t)};--reveal-order:${index}"><div class="rarity">${t.rarity}</div><div class="face">${unitArt(t)}</div><h3>${t.name}</h3><div class="muted">${tr(msg,...args)}</div></div>`).join('')}</div>`:''}<p class="hint">${tr("Each roll uses the displayed fixed rarity rates.")}</p></section>`}
 function pickRollUnit(includeLexr,featured=featuredEvent()){let x=Math.random()*100;let r;if(includeLexr){r=x<1?'LEXR':x<3.475?'EXR':x<13.375?'SSR':x<38.125?'SR':'R'}else{r=x<2.5?'EXR':x<12.5?'SSR':x<37.5?'SR':'R'}return r==='LEXR'?featured:random(roster.filter(u=>u.rarity===r))}
 function roll(n,includeLexr=false){let prices=includeLexr?lexrRollCosts:rollCosts;let featured=featuredEvent();if(s||summonTrigger||!Object.hasOwn(prices,n)||profile.gems<prices[n]||(includeLexr&&!featured))return;profile.gems-=prices[n];lastReveal=[];for(let i=0;i<n;i++){let t=pickRollUnit(includeLexr,featured),r=t.rarity,msg,args=[];if(!profile.owned.includes(t.id)){profile.owned.push(t.id);profile.levels[t.id]=1;msg="New unit"}else if(['LEXR','EXR','SSR'].includes(r)&&level(t)<7){profile.levels[t.id]++;profile.upgradeCount++;msg="Free upgrade · Lv.{0}";args=[level(t)]}else{let c={R:100,SR:250,SSR:750,EXR:1500,LEXR:2000}[r];profile.coins+=c;msg="+{0} coins";args=[c.toLocaleString()]}lastReveal.push({t,msg,args})}save();showSummon(n,includeLexr)}
 function unlock(id){if(s||profile.choices<=0||profile.owned.includes(id)||!roster.some(t=>t.id===id&&t.rarity!=='LEXR'))return;profile.choices--;profile.owned.push(id);profile.levels[id]=1;save();collection()}
@@ -1306,12 +1301,38 @@ const rotationMs=30*60*1000;
 function rotationIndex(now=Date.now()){return ((Math.floor(now/rotationMs)%limitedUnits.length)+limitedUnits.length)%limitedUnits.length;}
 function featuredEvent(now=Date.now()){let v=eventConfig();if(v.featured)return limitedUnits.find(t=>t.id===v.featured);if(!v.auto)return null;return limitedUnits[rotationIndex(now)];}
 function featuredMarkup(t=featuredEvent()){return t?`<div class="collectiongrid" style="max-width:260px;margin:0 auto">${collectCard(t)}</div>`:'<p class="muted">'+tr("Featured rolls paused.")+'</p>';}
-function eventPage(){stop();s=null;let cfg=eventConfig(),featured=featuredEvent();screen.innerHTML=`${collectionBar()}<section class="menu"><div class="eyebrow">${tr("LEXR LINEUP · 30-MINUTE ROTATION")}</div><h1>${tr("LIMITED LEGENDS")}</h1><div id="lexrFeatured">${featuredMarkup(featured)}</div><p>${tr("Seven units rotate every 30 minutes. LEXR rolls are now on the main Unit Rolls page, with double gem cost and a 1% featured-unit chance.")}</p><button class="primary" data-action="reveal-page">${tr("Open Unit Rolls")}</button></section><h2>${tr("All seven legends")}</h2><p class="muted">${tr("Guaranteed three-match challenges are available for every unit with no deadline, even when it is not featured.")}</p><div class="collectiongrid">${limitedUnits.map((t,i)=>{let v=profile.eventProgress[t.id],owned=profile.owned.includes(t.id),count=v?Math.max(0,profile.matches-v.start):0;return `<div>${collectCard(t)}<div class="mission"><div class="muted">${owned?tr("Collected"):v?`${tr("Complete 3 matches · {0}/3", Math.min(3,count))}<br><button class="btn" data-event-claim="${t.id}" ${count>=3?'':'disabled'}>${tr("Claim unit")}</button>`:`<button class="btn" data-event-start="${t.id}">${tr("Guaranteed challenge")}</button>`}</div></div></div>`}).join('')}</div><section class="mission"><h3>${tr("Local event manager")}</h3><p class="muted">${tr("Controls this browser only. Automatic rotation changes on each half-hour.")}</p><label>${tr("Feature one unit now")} <select id="eventSelect">${limitedUnits.map(t=>`<option value="${t.id}" ${cfg.featured===t.id?'selected':''}>${t.name}</option>`).join('')}</select></label><div class="sectionactions"><button class="btn" data-action="event-feature">${tr("Feature now")}</button><button class="btn" data-action="event-auto">${tr("30-minute rotation")}</button><button class="btn" data-action="event-off">${tr("Pause featured banner")}</button></div></section>`;}
+function eventPage(){
+  stop();
+  s=null;
+  const cfg=eventConfig();
+  screen.innerHTML=`${collectionBar()}
+    <section class="menu">
+      <div class="eyebrow">${tr("LEXR LINEUP · 30-MINUTE ROTATION")}</div>
+      <h1>${tr("LIMITED LEGENDS")}</h1>
+      <div id="lexrFeatured">${featuredMarkup()}</div>
+      <p>${tr("Seven units rotate every 30 minutes. LEXR rolls are now on the main Unit Rolls page, with double gem cost and a 1% featured-unit chance.")}</p>
+      <button class="primary" data-action="reveal-page">${tr("Open Unit Rolls")}</button>
+    </section>
+    <h2>${tr("All seven legends")}</h2>
+    <div class="collectiongrid">${limitedUnits.map(unit=>collectCard(unit)).join('')}</div>
+    <section class="mission">
+      <h3>${tr("Local event manager")}</h3>
+      <p class="muted">${tr("Controls this browser only. Automatic rotation changes on each half-hour.")}</p>
+      <label>${tr("Feature one unit now")}
+        <select id="eventSelect">
+          ${limitedUnits.map(unit=>`<option value="${unit.id}" ${cfg.featured===unit.id?'selected':''}>${unit.name}</option>`).join('')}
+        </select>
+      </label>
+      <div class="sectionactions">
+        <button class="btn" data-action="event-feature">${tr("Feature now")}</button>
+        <button class="btn" data-action="event-auto">${tr("30-minute rotation")}</button>
+        <button class="btn" data-action="event-off">${tr("Pause featured banner")}</button>
+      </div>
+    </section>`;
+}
 let shownFeatured=null;
 setInterval(()=>{let el=document.getElementById('lexrFeatured');if(!el)return;let t=featuredEvent(),id=t?.id||'paused';if(id===shownFeatured&&el.dataset.featured===id)return;shownFeatured=id;el.dataset.featured=id;el.innerHTML=featuredMarkup(t);let buttons=document.getElementById('lexrButtons');if(buttons)buttons.innerHTML=t?rollButtons(true):'<span class="muted">'+tr("LEXR rolls paused.")+'</span>';},1000);
 function setEvent(mode){if(s)return;let v=mode==='feature'?{auto:false,featured:document.querySelector('#eventSelect').value}:{auto:mode==='auto',featured:null};if(!writeStore(eventKey,JSON.stringify(v))){alert('Browser storage is unavailable.');return}eventPage()}
-function startEvent(id){if(s||!limitedUnits.some(t=>t.id===id)||profile.owned.includes(id)||profile.eventProgress[id])return;profile.eventProgress[id]={start:profile.matches};save();eventPage()}
-function claimEvent(id){let v=profile.eventProgress[id];if(s||!limitedUnits.some(t=>t.id===id)||!v||profile.matches-v.start<3||profile.owned.includes(id))return;profile.owned.push(id);profile.levels[id]=1;save();eventPage()}
 
 function begin(mode,difficulty=selectedDifficulty){
   if(!['ai','online'].includes(mode)||profile.deck.length!==5||(mode==='online'&&(!onlineRoom?.host||!onlineRoom.ready)))return;
@@ -1936,7 +1957,7 @@ function receiveOnlineState(room,message){
 }
 
 screen.addEventListener('submit',event=>{if(event.target.id==='onlineJoin'){event.preventDefault();openOnlineRoom(false,screen.querySelector('#onlineRoomCode').value.trim().toUpperCase())}});
-screen.addEventListener('click',e=>{let b=e.target.closest('button');if(!b||b.disabled)return;let a=b.dataset.action;if(a==='leave'){leaveMatch();return}if(a==='menu'){leaveMatch();return}if(a==='online'){enterOnline();return}if(a==='create-room'){openOnlineRoom(true);return}if(a==='copy-room'){copyRoomCode();return}if(a==='start-online'){begin('online');return}if(a==='export-profile'){accountTask(exportProfile);return}if(a==='logout'){accountTask(async()=>{await switchProfile(guest,'');accountMessage=tr("Logged out. Your named profile is locked.")});return}if(b.dataset.speed){setSpeed(Number(b.dataset.speed));return}if(b.dataset.mode)begin(b.dataset.mode);if(a==='collection')collection();if(a==='reveal-page')revealPage();if(a==='deck')deckPage();if(a==='upgrades')upgrades();if(a==='missions')missionPage();if(a==='rank')rankPage();if(a==='battle-pass')battlePassPage();if(b.dataset.passMission)claimPassMission(b.dataset.passMission);if(b.dataset.passReward)claimPassReward(Number(b.dataset.passReward));if(a==='events')eventPage();if(a==='event-feature')setEvent('feature');if(a==='event-auto')setEvent('auto');if(a==='event-off')setEvent('off');if(b.dataset.eventStart)startEvent(b.dataset.eventStart);if(b.dataset.eventClaim)claimEvent(b.dataset.eventClaim);if(b.dataset.roll)roll(Number(b.dataset.roll),b.dataset.lexr==='yes');if(b.dataset.deck)toggleDeck(b.dataset.deck);if(b.dataset.upgrade)upgrade(b.dataset.upgrade);if(b.dataset.claim)claim(b.dataset.claim);if(b.dataset.filter){filter=b.dataset.filter;collection()}if(b.dataset.unlock)unlock(b.dataset.unlock);if(b.dataset.pick!==undefined){const i=Number(b.dataset.pick);if(onlineGuest())sendOnlineAction('pick',i);else pick(i)}if(b.dataset.spell){let [a,p]=b.dataset.spell.split(':').map(Number);if(onlineGuest())sendOnlineAction('spell',p);else spell(a,p)}if(a==='start')start();if(a==='next'&&!onlineGuest()){s.round++;newRound()}if(a==='rematch'&&!onlineGuest())begin(s.mode,s.difficulty)});document.querySelector('#home').onclick=()=>leaveMatch();document.querySelector('#account').onclick=()=>leaveMatch(true);screen.addEventListener('change',event=>{
+screen.addEventListener('click',e=>{let b=e.target.closest('button');if(!b||b.disabled)return;let a=b.dataset.action;if(a==='leave'){leaveMatch();return}if(a==='menu'){leaveMatch();return}if(a==='online'){enterOnline();return}if(a==='create-room'){openOnlineRoom(true);return}if(a==='copy-room'){copyRoomCode();return}if(a==='start-online'){begin('online');return}if(a==='export-profile'){accountTask(exportProfile);return}if(a==='logout'){accountTask(async()=>{await switchProfile(guest,'');accountMessage=tr("Logged out. Your named profile is locked.")});return}if(b.dataset.speed){setSpeed(Number(b.dataset.speed));return}if(b.dataset.mode)begin(b.dataset.mode);if(a==='collection')collection();if(a==='reveal-page')revealPage();if(a==='deck')deckPage();if(a==='upgrades')upgrades();if(a==='missions')missionPage();if(a==='rank')rankPage();if(a==='battle-pass')battlePassPage();if(b.dataset.passMission)claimPassMission(b.dataset.passMission);if(b.dataset.passReward)claimPassReward(Number(b.dataset.passReward));if(a==='events')eventPage();if(a==='event-feature')setEvent('feature');if(a==='event-auto')setEvent('auto');if(a==='event-off')setEvent('off');if(b.dataset.roll)roll(Number(b.dataset.roll),b.dataset.lexr==='yes');if(b.dataset.deck)toggleDeck(b.dataset.deck);if(b.dataset.upgrade)upgrade(b.dataset.upgrade);if(b.dataset.claim)claim(b.dataset.claim);if(b.dataset.filter){filter=b.dataset.filter;collection()}if(b.dataset.unlock)unlock(b.dataset.unlock);if(b.dataset.pick!==undefined){const i=Number(b.dataset.pick);if(onlineGuest())sendOnlineAction('pick',i);else pick(i)}if(b.dataset.spell){let [a,p]=b.dataset.spell.split(':').map(Number);if(onlineGuest())sendOnlineAction('spell',p);else spell(a,p)}if(a==='start')start();if(a==='next'&&!onlineGuest()){s.round++;newRound()}if(a==='rematch'&&!onlineGuest())begin(s.mode,s.difficulty)});document.querySelector('#home').onclick=()=>leaveMatch();document.querySelector('#account').onclick=()=>leaveMatch(true);screen.addEventListener('change',event=>{
   if(event.target.id==='aiDifficulty'){
     selectedDifficulty=event.target.value;
     screen.querySelector('#aiWinReward').textContent=winRewardLabel('ai',selectedDifficulty);
